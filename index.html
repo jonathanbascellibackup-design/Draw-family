@@ -127,7 +127,7 @@
   <main class="w-full max-w-5xl mx-auto px-4 py-4 pb-12">
 
     <!-- ===================================================================== -->
-    <!-- SCREEN 1: HOME / PROFILE & WORKER AI AVATAR GENERATOR                -->
+    <!-- SCREEN 1: HOME / PROFILE & PRESET AVATAR GALLERY (immages/)        -->
     <!-- ===================================================================== -->
     <section id="screenHome" class="max-w-xl mx-auto mt-2 sm:mt-6">
       <div class="bg-white/95 backdrop-blur rounded-3xl p-6 sm:p-8 card-shadow border border-white">
@@ -139,21 +139,17 @@
             Crea il tuo Profilo Artista
           </h2>
           <p class="text-sm text-slate-500 mt-1">
-            Scrivi il tuo nickname e genera la tua immagine profilo seguendo esattamente il tuo prompt!
+            Scrivi il tuo nickname e scegli la tua immagine dalla cartella <code class="text-violet-700 font-semibold">immages/</code>!
           </p>
         </div>
 
-        <div class="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 mb-6">
+        <div class="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 mb-6 space-y-4">
           <div class="flex flex-col sm:flex-row items-center gap-4">
             <div class="relative shrink-0">
               <div class="w-28 h-28 rounded-3xl bg-white shadow-md border-2 border-violet-300 overflow-hidden flex items-center justify-center relative animate-float">
                 <img id="homeAvatarImg" src="" alt="Avatar Profilo" class="w-full h-full object-cover" />
-                <div id="homeAvatarSpinner" class="hidden absolute inset-0 bg-white/85 backdrop-blur-xs flex flex-col items-center justify-center text-violet-700">
-                  <i class="fa-solid fa-wand-magic-sparkles fa-spin text-2xl mb-1"></i>
-                  <span class="text-[10px] font-bold uppercase">Creazione...</span>
-                </div>
               </div>
-              <button type="button" data-startup-lock onclick="app.randomizeAvatarPrompt()" title="Idea casuale"
+              <button type="button" data-startup-lock onclick="app.randomizeAvatarSelection()" title="Scegli a caso"
                 class="absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-md flex items-center justify-center transition">
                 <i class="fa-solid fa-dice text-sm"></i>
               </button>
@@ -169,20 +165,28 @@
               </div>
 
               <div>
-                <label for="inputAvatarPrompt" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Prompt Immagine Profilo (seguito alla lettera)
-                </label>
-                <div class="flex gap-2">
-                  <input id="inputAvatarPrompt" type="text" maxlength="140" placeholder="Descrivi esattamente ciò che vuoi nell'immagine..."
-                    class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 outline-none text-sm text-slate-700 transition" />
-                  <button type="button" data-startup-lock id="btnGenerateHomeAvatar" onclick="app.generateAvatar('home')"
-                    class="shrink-0 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-display font-bold text-sm shadow-sm flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i>
-                    <span>Genera</span>
-                  </button>
+                <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  <span>Immagine selezionata</span>
+                  <span id="selectedAvatarLabel" class="text-violet-700 normal-case font-semibold">---</span>
                 </div>
+                <p class="text-xs text-slate-500">
+                  Tocca una delle immagini pronte qui sotto dalla cartella <code class="font-semibold">immages/</code>.
+                </p>
               </div>
             </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-200/80">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <i class="fa-solid fa-images text-violet-600 mr-1"></i> Immagini disponibili in immages/
+              </span>
+              <span id="homeGalleryCount" class="text-xs font-bold text-violet-700">0</span>
+            </div>
+            <div id="homeAvatarGallery" class="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-48 overflow-y-auto p-1"></div>
+            <p id="noImagesHint" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 mt-2">
+              Nessun file immagine rilevato in <code class="font-bold">immages/</code>. Inserisci i tuoi file in <code class="font-bold">immages/</code> accanto a <code class="font-bold">index.html</code> e inserisci i nomi in <code class="font-bold">immages/manifest.json</code> (oppure usa nomi come <code class="font-bold">1.png</code>, <code class="font-bold">2.png</code>...).
+            </p>
           </div>
         </div>
 
@@ -367,7 +371,7 @@
             </div>
 
             <p class="text-sm text-slate-600 max-w-md mx-auto">
-              Il coordinatore sta configurando la partita. Nel frattempo puoi rigenerare la tua immagine profilo!
+              Il coordinatore sta configurando la partita. Nel frattempo puoi cambiare la tua immagine profilo!
             </p>
 
             <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
@@ -385,26 +389,17 @@
               </div>
             </div>
 
-            <div class="max-w-md mx-auto bg-gradient-to-br from-violet-50 to-fuchsia-50 p-4 rounded-2xl border border-violet-200/70">
-              <div class="text-xs font-bold uppercase tracking-wider text-violet-700 mb-2">
-                Rigenera la tua immagine profilo mentre aspetti
-              </div>
-              <div class="flex items-center gap-3">
-                <div class="w-16 h-16 rounded-2xl bg-white border border-violet-200 shrink-0 overflow-hidden relative">
-                  <img id="lobbyGuestAvatarImg" src="" alt="Tuo Avatar" class="w-full h-full object-cover" />
-                  <div id="lobbyAvatarSpinner" class="hidden absolute inset-0 bg-white/80 flex items-center justify-center text-violet-600">
-                    <i class="fa-solid fa-spinner fa-spin"></i>
+            <div class="max-w-md mx-auto bg-gradient-to-br from-violet-50 to-fuchsia-50 p-4 rounded-2xl border border-violet-200/70 text-left">
+              <div class="flex items-center gap-3 mb-3">
+                <img id="lobbyGuestAvatarImg" src="" alt="Tuo Avatar" class="w-14 h-14 rounded-2xl bg-white border border-violet-200 shrink-0 object-cover" />
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-violet-700">
+                    Cambia immagine profilo
                   </div>
-                </div>
-                <div class="flex-1 flex gap-2">
-                  <input id="lobbyAvatarInput" type="text" maxlength="140" placeholder="Descrivi esattamente ciò che vuoi..."
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-violet-200 text-sm outline-none focus:border-violet-500" />
-                  <button type="button" data-startup-lock id="btnGenerateLobbyAvatar" onclick="app.generateAvatar('lobby')"
-                    class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shrink-0">
-                    Genera
-                  </button>
+                  <div id="lobbyGuestAvatarLabel" class="text-xs text-slate-600 font-semibold mt-0.5">---</div>
                 </div>
               </div>
+              <div id="lobbyAvatarGallery" class="grid grid-cols-5 gap-2 max-h-32 overflow-y-auto p-1"></div>
             </div>
           </div>
         </div>
@@ -590,7 +585,7 @@
   </main>
 
   <!-- ======================================================================= -->
-  <!-- JAVASCRIPT: FIREBASE REALTIME DB + WORKER AI AVATAR + COMPACT VISION AI -->
+  <!-- JAVASCRIPT: FIREBASE REALTIME DB + immages/ GALLERY + COMPACT AI     -->
   <!-- ======================================================================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
@@ -606,7 +601,7 @@
       onDisconnect
     } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-database.js";
 
-    const WORKER_AVATAR_URL = "https://1.jonathanbascelli-backup-3d1.workers.dev";
+    const IMAGES_FOLDER = "immages";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDBhW0PTKz2BepkK4a0EqHuye9k8Gei2Dc",
@@ -659,196 +654,100 @@
       { it: "Drago", en: "dragon", keywords: ["dragon", "lizard"] }
     ];
 
-    const AVATAR_IDEAS = [
-      "un gatto nero seduto su un libro aperto",
-      "una tazza di caffè fumante su un tavolo di legno",
-      "un razzo bianco su sfondo blu stellato",
-      "una mela rossa con una foglia verde",
-      "un cane marrone con un osso",
-      "un castello con due torri e una bandiera",
-      "una chitarra acustica appoggiata a un muro",
-      "un pinguino sul ghiaccio"
-    ];
-
     const BRUSH_COLORS = [
       "#1e293b", "#ef4444", "#f97316", "#eab308",
       "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6",
       "#ec4899", "#78350f", "#94a3b8"
     ];
 
-    function compressSrcToAvatar(rawSrc, timeoutMs = 10000) {
-      return new Promise((resolve, reject) => {
+    const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i;
+
+    function checkImageExists(src) {
+      return new Promise((resolve) => {
         const img = new Image();
-        img.crossOrigin = "anonymous";
-        const timer = setTimeout(() => {
-          img.src = "";
-          reject(new Error("Timeout caricamento immagine avatar"));
-        }, timeoutMs);
-
-        img.onload = () => {
-          clearTimeout(timer);
-          try {
-            const c = document.createElement("canvas");
-            c.width = 128;
-            c.height = 128;
-            const ctx = c.getContext("2d");
-            ctx.drawImage(img, 0, 0, 128, 128);
-            resolve(c.toDataURL("image/jpeg", 0.78));
-          } catch (err) {
-            reject(err);
-          }
-        };
-
-        img.onerror = () => {
-          clearTimeout(timer);
-          reject(new Error("Impossibile decodificare immagine avatar"));
-        };
-
-        img.src = rawSrc;
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = src;
       });
     }
 
-    function extractImageSrcFromPayload(data, contentType = "") {
-      if (!data) return null;
-      if (typeof data === "string") {
-        const trimmed = data.trim();
-        if (trimmed.startsWith("data:image")) return trimmed;
-        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
-        if (trimmed.length > 100 && !trimmed.startsWith("{") && !trimmed.startsWith("<")) {
-          const mime = contentType.includes("jpeg") || contentType.includes("jpg") ? "image/jpeg" : "image/png";
-          return `data:${mime};base64,${trimmed}`;
-        }
-        return null;
+    async function tryParseFolderListing(folder) {
+      try {
+        const res = await fetch(`${folder}/`, { cache: "no-store" });
+        if (!res.ok) return [];
+        const htmlText = await res.text();
+        if (!htmlText.includes("<a")) return [];
+        const doc = new DOMParser().parseFromString(htmlText, "text/html");
+        const candidates = [];
+        doc.querySelectorAll("a").forEach((a) => {
+          const href = (a.getAttribute("href") || "").trim();
+          if (IMAGE_EXT_REGEX.test(href)) {
+            candidates.push(decodeURIComponent(href.split("/").pop()));
+          }
+        });
+        return candidates;
+      } catch (_) {
+        return [];
       }
-
-      const candidate =
-        data.imageBase64 ||
-        data.image_base64 ||
-        data.image ||
-        data.b64_json ||
-        data.base64 ||
-        data.url ||
-        data.result?.image ||
-        data.result?.imageBase64 ||
-        data.data?.[0]?.b64_json ||
-        data.data?.[0]?.url ||
-        null;
-
-      if (!candidate) return null;
-      if (typeof candidate === "string") {
-        if (candidate.startsWith("data:image") || candidate.startsWith("http://") || candidate.startsWith("https://")) {
-          return candidate;
-        }
-        return `data:image/png;base64,${candidate}`;
-      }
-      return null;
     }
 
-    async function generateAvatarViaWorker(promptText) {
-      const cleanPrompt = String(promptText || "").trim();
-      const strictPrompt = `Follow this exact prompt strictly and literally without adding unrelated objects, extra characters, or unrequested themes: ${cleanPrompt}`;
+    async function discoverImagesInFolder(folder = IMAGES_FOLDER) {
+      const found = [];
+      const seen = new Set();
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14000);
-
-      try {
-        const res = await fetch(WORKER_AVATAR_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: strictPrompt }),
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+      const addCandidate = async (filename) => {
+        const clean = String(filename || "").trim().replace(/^\/+/, "");
+        if (!clean || !IMAGE_EXT_REGEX.test(clean)) return;
+        const path = clean.startsWith(`${folder}/`) ? clean : `${folder}/${clean}`;
+        if (seen.has(path)) return;
+        if (await checkImageExists(path)) {
+          seen.add(path);
+          const baseName = path.split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+          found.push({
+            path,
+            label: baseName || path
+          });
         }
+      };
 
-        const contentType = res.headers.get("content-type") || "";
-        if (contentType.startsWith("image/")) {
-          const blob = await res.blob();
-          const objectUrl = URL.createObjectURL(blob);
-          try {
-            return await compressSrcToAvatar(objectUrl, 8000);
-          } finally {
-            URL.revokeObjectURL(objectUrl);
+      // 1. Read immages/manifest.json if present (supports any custom filename)
+      try {
+        const res = await fetch(`${folder}/manifest.json`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : (Array.isArray(data?.files) ? data.files : []);
+          for (const item of list) {
+            await addCandidate(typeof item === "string" ? item : item?.file);
           }
         }
+      } catch (_) {}
 
-        const rawText = await res.text();
-        let parsed = rawText;
-        try {
-          parsed = JSON.parse(rawText);
-        } catch (_) {}
-
-        if (parsed && typeof parsed === "object" && parsed.error) {
-          throw new Error(parsed.error);
-        }
-
-        const imgSrc = extractImageSrcFromPayload(parsed, contentType);
-        if (!imgSrc) {
-          throw new Error("Formato risposta Worker non riconosciuto");
-        }
-
-        return await compressSrcToAvatar(imgSrc, 8000);
-      } catch (err) {
-        clearTimeout(timer);
-        console.warn("Uso avatar locale per profilo:", err);
-        return renderCanvasAvatarFallback(cleanPrompt);
+      // 2. If server/proxy exposes directory listing links, read filenames automatically
+      const listedFiles = await tryParseFolderListing(folder);
+      for (const fname of listedFiles) {
+        await addCandidate(fname);
       }
-    }
 
-    function renderCanvasAvatarFallback(promptText) {
-      const p = (promptText || "artista").toLowerCase();
-      let hash = 0;
-      for (let i = 0; i < p.length; i++) hash = ((hash << 5) - hash) + p.charCodeAt(i);
-      const abs = Math.abs(hash);
-
-      const palettes = [
-        ["#ede9fe", "#c4b5fd", "#7c3aed"],
-        ["#ffedd5", "#fdba74", "#ea580c"],
-        ["#fce7f3", "#f9a8d4", "#db2777"],
-        ["#dcfce7", "#86efac", "#16a34a"]
+      // 3. Fallback probe for numbered & common filenames
+      const extensions = ["png", "jpg", "jpeg", "webp", "gif", "svg"];
+      const probeList = [];
+      for (let i = 1; i <= 30; i++) {
+        for (const ext of extensions) {
+          probeList.push(`${i}.${ext}`);
+        }
+      }
+      const commonNames = [
+        "avatar", "cat", "dog", "robot", "dragon", "hacker",
+        "alien", "fox", "bear", "penguin", "crown", "star"
       ];
-      let [bgStart, bgEnd, mainColor] = palettes[abs % palettes.length];
-      if (p.includes("ross")) { bgStart = "#fee2e2"; bgEnd = "#fca5a5"; mainColor = "#dc2626"; }
-      else if (p.includes("blu")) { bgStart = "#dbeafe"; bgEnd = "#93c5fd"; mainColor = "#2563eb"; }
-      else if (p.includes("verd")) { bgStart = "#dcfce7"; bgEnd = "#86efac"; mainColor = "#16a34a"; }
-      else if (p.includes("nero")) { bgStart = "#e2e8f0"; bgEnd = "#cbd5e1"; mainColor = "#0f172a"; }
+      for (const name of commonNames) {
+        for (const ext of extensions) {
+          probeList.push(`${name}.${ext}`);
+        }
+      }
 
-      const canvas = document.createElement("canvas");
-      canvas.width = 128;
-      canvas.height = 128;
-      const ctx = canvas.getContext("2d");
-
-      const grad = ctx.createLinearGradient(0, 0, 128, 128);
-      grad.addColorStop(0, bgStart);
-      grad.addColorStop(1, bgEnd);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 128, 128);
-
-      ctx.fillStyle = mainColor;
-      ctx.beginPath();
-      ctx.arc(64, 64, 34, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "rgba(255,255,255,0.9)";
-      ctx.beginPath();
-      ctx.arc(64, 68, 22, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath(); ctx.arc(54, 62, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(74, 62, 4, 0, Math.PI * 2); ctx.fill();
-
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(64, 72, 8, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-
-      return canvas.toDataURL("image/jpeg", 0.8);
+      await Promise.all(probeList.map((fname) => addCandidate(fname)));
+      return found;
     }
 
     // COMPACT VISION AI (< 1 GB RAM) WITHOUT "SCHIZZO VELOCE" PENALTY
@@ -1013,8 +912,9 @@
       constructor() {
         this.playerId = this.getOrCreatePlayerId();
         this.nickname = "";
-        this.avatarPrompt = AVATAR_IDEAS[0];
-        this.avatarDataUrl = "";
+        this.availableImages = [];
+        this.selectedAvatarPath = "";
+        this.selectedAvatarLabel = "";
         this.roomCode = null;
         this.isCoordinator = false;
         this.roomData = null;
@@ -1058,10 +958,6 @@
       }
 
       async initUI() {
-        document.getElementById("inputAvatarPrompt").value = this.avatarPrompt;
-        this.avatarDataUrl = renderCanvasAvatarFallback(this.avatarPrompt);
-        document.getElementById("homeAvatarImg").src = this.avatarDataUrl;
-
         const palette = document.getElementById("colorPalette");
         BRUSH_COLORS.forEach((hex, idx) => {
           const btn = document.createElement("button");
@@ -1076,13 +972,98 @@
         window.addEventListener("resize", () => this.resizeCanvasPreservingContent());
 
         this.setStartupButtonsLocked(true);
-        await this.aiJudge.preloadAtStartup();
+        const [, imagesFound] = await Promise.all([
+          this.aiJudge.preloadAtStartup(),
+          discoverImagesInFolder(IMAGES_FOLDER)
+        ]);
         this.setStartupButtonsLocked(false);
 
         const modal = document.getElementById("startupPreloadModal");
         if (modal) modal.classList.add("hidden");
 
-        this.generateAvatar("home", true);
+        this.availableImages = imagesFound;
+        this.renderAvatarGalleries();
+
+        if (this.availableImages.length > 0) {
+          this.selectAvatar(this.availableImages[0].path, this.availableImages[0].label, true);
+        } else {
+          document.getElementById("noImagesHint").classList.remove("hidden");
+        }
+      }
+
+      renderAvatarGalleries() {
+        const homeGallery = document.getElementById("homeAvatarGallery");
+        const lobbyGallery = document.getElementById("lobbyAvatarGallery");
+        const countEl = document.getElementById("homeGalleryCount");
+
+        countEl.textContent = `${this.availableImages.length} file`;
+
+        homeGallery.innerHTML = this.availableImages.map((img) => {
+          const isSelected = img.path === this.selectedAvatarPath;
+          return `
+            <button type="button" onclick="app.selectAvatar('${this.escapeHTML(img.path)}', '${this.escapeHTML(img.label)}')"
+              title="${this.escapeHTML(img.label)}"
+              class="aspect-square rounded-xl overflow-hidden border-2 bg-white transition transform hover:scale-105 ${isSelected ? "border-violet-600 ring-2 ring-violet-300" : "border-slate-200"}">
+              <img src="${this.escapeHTML(img.path)}" alt="${this.escapeHTML(img.label)}" class="w-full h-full object-cover" />
+            </button>
+          `;
+        }).join("");
+
+        if (lobbyGallery) {
+          lobbyGallery.innerHTML = this.availableImages.map((img) => {
+            const isSelected = img.path === this.selectedAvatarPath;
+            return `
+              <button type="button" onclick="app.selectAvatar('${this.escapeHTML(img.path)}', '${this.escapeHTML(img.label)}')"
+                title="${this.escapeHTML(img.label)}"
+                class="aspect-square rounded-lg overflow-hidden border-2 bg-white transition ${isSelected ? "border-violet-600 ring-2 ring-violet-300" : "border-violet-200"}">
+                <img src="${this.escapeHTML(img.path)}" alt="${this.escapeHTML(img.label)}" class="w-full h-full object-cover" />
+              </button>
+            `;
+          }).join("");
+        }
+      }
+
+      async selectAvatar(path, label, silent = false) {
+        this.selectedAvatarPath = path;
+        this.selectedAvatarLabel = label;
+
+        document.getElementById("homeAvatarImg").src = path;
+        document.getElementById("selectedAvatarLabel").textContent = label;
+
+        const lobbyImg = document.getElementById("lobbyGuestAvatarImg");
+        const lobbyLabel = document.getElementById("lobbyGuestAvatarLabel");
+        if (lobbyImg) lobbyImg.src = path;
+        if (lobbyLabel) lobbyLabel.textContent = label;
+
+        this.renderAvatarGalleries();
+
+        if (this.roomCode) {
+          await update(ref(db, `rooms/${this.roomCode}/players/${this.playerId}`), {
+            avatarPath: path,
+            avatarLabel: label
+          });
+        }
+
+        if (!silent) {
+          this.showToast(`Immagine "${label}" impostata!`, "success");
+        }
+      }
+
+      randomizeAvatarSelection() {
+        if (this.availableImages.length === 0) {
+          this.showToast("Nessuna immagine trovata nella cartella immages/!", "warning");
+          return;
+        }
+        const others = this.availableImages.filter(i => i.path !== this.selectedAvatarPath);
+        const pool = others.length > 0 ? others : this.availableImages;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        this.selectAvatar(pick.path, pick.label);
+      }
+
+      getPlayerAvatarSrc(playerObj) {
+        if (playerObj?.avatarPath) return playerObj.avatarPath;
+        if (this.availableImages.length > 0) return this.availableImages[0].path;
+        return "";
       }
 
       showToast(message, type = "info") {
@@ -1114,55 +1095,6 @@
         }
       }
 
-      async generateAvatar(context = "home", silent = false) {
-        const isHome = context === "home";
-        const inputEl = document.getElementById(isHome ? "inputAvatarPrompt" : "lobbyAvatarInput");
-        const spinnerEl = document.getElementById(isHome ? "homeAvatarSpinner" : "lobbyAvatarSpinner");
-        const btnEl = document.getElementById(isHome ? "btnGenerateHomeAvatar" : "btnGenerateLobbyAvatar");
-
-        const promptText = inputEl.value.trim() || AVATAR_IDEAS[0];
-        this.avatarPrompt = promptText;
-
-        spinnerEl.classList.remove("hidden");
-        if (btnEl) btnEl.disabled = true;
-
-        try {
-          const generatedDataUrl = await generateAvatarViaWorker(promptText);
-          this.avatarDataUrl = generatedDataUrl;
-
-          document.getElementById("homeAvatarImg").src = generatedDataUrl;
-          const lobbyImg = document.getElementById("lobbyGuestAvatarImg");
-          if (lobbyImg) lobbyImg.src = generatedDataUrl;
-
-          if (this.roomCode) {
-            await update(ref(db, `rooms/${this.roomCode}/players/${this.playerId}`), {
-              avatarPrompt: promptText,
-              avatarDataUrl: generatedDataUrl
-            });
-          }
-
-          if (!silent) {
-            this.showToast("Immagine profilo aggiornata!", "success");
-          }
-        } finally {
-          spinnerEl.classList.add("hidden");
-          if (btnEl) btnEl.disabled = false;
-        }
-      }
-
-      randomizeAvatarPrompt() {
-        const next = AVATAR_IDEAS[Math.floor(Math.random() * AVATAR_IDEAS.length)];
-        document.getElementById("inputAvatarPrompt").value = next;
-        this.generateAvatar("home");
-      }
-
-      getPlayerAvatarSrc(playerObj) {
-        if (playerObj?.avatarDataUrl && playerObj.avatarDataUrl.startsWith("data:image")) {
-          return playerObj.avatarDataUrl;
-        }
-        return renderCanvasAvatarFallback(playerObj?.avatarPrompt || "artista");
-      }
-
       toggleJoinBox() {
         const box = document.getElementById("joinCodeBox");
         box.classList.toggle("hidden");
@@ -1182,11 +1114,16 @@
           document.getElementById("inputNickname").focus();
           return false;
         }
-        this.nickname = nick;
-        this.avatarPrompt = document.getElementById("inputAvatarPrompt").value.trim() || AVATAR_IDEAS[0];
-        if (!this.avatarDataUrl) {
-          this.avatarDataUrl = renderCanvasAvatarFallback(this.avatarPrompt);
+        if (!this.selectedAvatarPath) {
+          if (this.availableImages.length > 0) {
+            this.selectedAvatarPath = this.availableImages[0].path;
+            this.selectedAvatarLabel = this.availableImages[0].label;
+          } else {
+            this.showToast("Aggiungi almeno un'immagine nella cartella immages/!", "warning");
+            return false;
+          }
         }
+        this.nickname = nick;
         return true;
       }
 
@@ -1217,8 +1154,8 @@
             [this.playerId]: {
               id: this.playerId,
               name: this.nickname,
-              avatarPrompt: this.avatarPrompt,
-              avatarDataUrl: this.avatarDataUrl,
+              avatarPath: this.selectedAvatarPath,
+              avatarLabel: this.selectedAvatarLabel,
               score: 0,
               joinedAt: Date.now()
             }
@@ -1262,8 +1199,8 @@
           await set(ref(db, `rooms/${code}/players/${this.playerId}`), {
             id: this.playerId,
             name: this.nickname,
-            avatarPrompt: this.avatarPrompt,
-            avatarDataUrl: this.avatarDataUrl,
+            avatarPath: this.selectedAvatarPath,
+            avatarLabel: this.selectedAvatarLabel,
             score: 0,
             joinedAt: Date.now()
           });
@@ -1385,9 +1322,9 @@
 
           const me = this.roomData.players?.[this.playerId];
           if (me) {
-            document.getElementById("lobbyGuestAvatarImg").src = this.getPlayerAvatarSrc(me);
-            const inp = document.getElementById("lobbyAvatarInput");
-            if (document.activeElement !== inp) inp.value = me.avatarPrompt;
+            const avatarSrc = this.getPlayerAvatarSrc(me);
+            document.getElementById("lobbyGuestAvatarImg").src = avatarSrc;
+            document.getElementById("lobbyGuestAvatarLabel").textContent = me.avatarLabel || this.selectedAvatarLabel || "---";
           }
         }
 
@@ -1397,13 +1334,13 @@
           const isMe = p.id === this.playerId;
           return `
             <div class="flex items-center gap-3 p-2.5 rounded-2xl ${isMe ? "bg-violet-50 border border-violet-200" : "bg-slate-50 border border-slate-100"}">
-              <img src="${this.getPlayerAvatarSrc(p)}" alt="${this.escapeHTML(p.name)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0 bg-white" />
+              <img src="${this.escapeHTML(this.getPlayerAvatarSrc(p))}" alt="${this.escapeHTML(p.name)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0 bg-white" />
               <div class="flex-1 min-w-0">
                 <div class="font-bold text-slate-800 text-sm truncate flex items-center gap-1.5">
                   <span>${this.escapeHTML(p.name)}</span>
                   ${isMe ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-200 text-violet-800">TU</span>` : ""}
                 </div>
-                <div class="text-xs text-slate-500 truncate">${this.escapeHTML(p.avatarPrompt)}</div>
+                <div class="text-xs text-slate-500 truncate">${this.escapeHTML(p.avatarLabel || "")}</div>
               </div>
               ${isCoord ? `<span class="text-amber-500 text-sm" title="Coordinatore"><i class="fa-solid fa-crown"></i></span>` : ""}
             </div>
@@ -1641,8 +1578,8 @@
           await set(ref(db, `rooms/${this.roomCode}/gameState/submissions/${this.playerId}`), {
             playerId: this.playerId,
             playerName: this.nickname,
-            avatarPrompt: this.avatarPrompt,
-            avatarDataUrl: this.avatarDataUrl,
+            avatarPath: this.selectedAvatarPath,
+            avatarLabel: this.selectedAvatarLabel,
             image: dataUrl,
             round,
             submittedAt: Date.now()
@@ -1678,12 +1615,12 @@
         if (mode === "indovinate") {
           const snapshot = this.exportOptimizedCanvasDataUrl();
           const drawerId = this.roomData.gameState.activeDrawerId;
-          const drawer = this.roomData.players?.[drawerId] || { name: "Artista", avatarPrompt: "artista", avatarDataUrl: "" };
+          const drawer = this.roomData.players?.[drawerId] || { name: "Artista", avatarPath: this.selectedAvatarPath, avatarLabel: "" };
           await set(ref(db, `rooms/${this.roomCode}/gameState/submissions/${drawerId}`), {
             playerId: drawerId,
             playerName: drawer.name,
-            avatarPrompt: drawer.avatarPrompt,
-            avatarDataUrl: drawer.avatarDataUrl || "",
+            avatarPath: drawer.avatarPath || "",
+            avatarLabel: drawer.avatarLabel || "",
             image: snapshot,
             submittedAt: Date.now()
           });
@@ -1860,7 +1797,7 @@
             document.getElementById("aiSpotlightCard").innerHTML = `
               <div class="rounded-3xl border-2 border-violet-200 bg-violet-50/70 p-6 text-center space-y-4">
                 <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
-                  <img src="${this.getPlayerAvatarSrc(currentSub)}" alt="" class="w-10 h-10 rounded-xl object-cover border border-violet-200" />
+                  <img src="${this.escapeHTML(this.getPlayerAvatarSrc(currentSub))}" alt="" class="w-10 h-10 rounded-xl object-cover border border-violet-200" />
                   <span>${this.escapeHTML(currentSub.playerName)}</span>
                 </div>
                 <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-violet-100 mx-auto" />
@@ -1900,7 +1837,7 @@
             <div class="rounded-3xl border-2 border-violet-200 bg-slate-50 overflow-hidden shadow-md">
               <div class="p-4 bg-white flex items-center justify-between border-b border-slate-100 gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                  <img src="${this.getPlayerAvatarSrc(currentSub)}" alt="${this.escapeHTML(currentSub.playerName)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
+                  <img src="${this.escapeHTML(this.getPlayerAvatarSrc(currentSub))}" alt="${this.escapeHTML(currentSub.playerName)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
                   <div class="min-w-0">
                     <div class="font-bold text-slate-800 text-base truncate">${this.escapeHTML(currentSub.playerName)}</div>
                     <div class="text-xs text-slate-500">Azzeccato: <strong>${ev.hitsOutOf100}/100</strong> volte</div>
@@ -1961,7 +1898,7 @@
             <div class="sm:col-span-2 max-w-lg mx-auto w-full rounded-2xl border-2 border-amber-200 bg-white overflow-hidden shadow-sm">
               <div class="p-3 bg-amber-50 flex items-center justify-between border-b border-amber-100">
                 <div class="flex items-center gap-2">
-                  <img src="${this.getPlayerAvatarSrc(sub)}" alt="${this.escapeHTML(sub.playerName)}" class="w-8 h-8 rounded-lg object-cover border border-amber-200" />
+                  <img src="${this.escapeHTML(this.getPlayerAvatarSrc(sub))}" alt="${this.escapeHTML(sub.playerName)}" class="w-8 h-8 rounded-lg object-cover border border-amber-200" />
                   <span class="font-bold text-slate-800 text-sm">Artista: ${this.escapeHTML(sub.playerName)}</span>
                 </div>
                 <span class="text-xs font-bold text-amber-800">${gs.winnerName ? "+5 pt Artista" : "0 pt"}</span>
@@ -2008,7 +1945,7 @@
               <div class="rounded-2xl border-2 border-emerald-100 bg-white overflow-hidden shadow-sm flex flex-col">
                 <div class="p-3 bg-slate-50 flex items-center justify-between border-b border-slate-100">
                   <div class="flex items-center gap-2">
-                    <img src="${this.getPlayerAvatarSrc(sub)}" alt="${this.escapeHTML(sub.playerName)}" class="w-8 h-8 rounded-lg object-cover border border-slate-200" />
+                    <img src="${this.escapeHTML(this.getPlayerAvatarSrc(sub))}" alt="${this.escapeHTML(sub.playerName)}" class="w-8 h-8 rounded-lg object-cover border border-slate-200" />
                     <span class="font-bold text-slate-800 text-sm">${this.escapeHTML(sub.playerName)}</span>
                   </div>
                   <span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-display font-bold text-xs">
@@ -2117,10 +2054,10 @@
             <div class="flex items-center justify-between p-3.5 rounded-2xl border-2 ${isFirst ? "bg-amber-50 border-amber-300 shadow-sm" : "bg-slate-50 border-slate-100"}">
               <div class="flex items-center gap-3">
                 <span class="font-display text-2xl w-9 text-center">${rankBadge}</span>
-                <img src="${this.getPlayerAvatarSrc(p)}" alt="${this.escapeHTML(p.name)}" class="w-12 h-12 rounded-2xl object-cover border border-slate-200 bg-white" />
+                <img src="${this.escapeHTML(this.getPlayerAvatarSrc(p))}" alt="${this.escapeHTML(p.name)}" class="w-12 h-12 rounded-2xl object-cover border border-slate-200 bg-white" />
                 <div>
                   <div class="font-bold text-slate-800 text-base">${this.escapeHTML(p.name)}</div>
-                  <div class="text-xs text-slate-500">${this.escapeHTML(p.avatarPrompt)}</div>
+                  <div class="text-xs text-slate-500">${this.escapeHTML(p.avatarLabel || "")}</div>
                 </div>
               </div>
               <div class="px-4 py-1.5 rounded-xl bg-violet-600 text-white font-display font-bold text-lg">
