@@ -143,7 +143,6 @@
           </p>
         </div>
 
-        <!-- Avatar Generator + Nickname Box -->
         <div class="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 mb-6">
           <div class="flex flex-col sm:flex-row items-center gap-4">
             <div class="relative shrink-0">
@@ -196,7 +195,6 @@
           </div>
         </div>
 
-        <!-- Primary Action Buttons -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <button type="button" data-startup-lock id="btnCreateRoom" onclick="app.createRoom()"
             class="btn-3d w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-display font-bold text-lg flex items-center justify-center gap-2.5">
@@ -211,7 +209,6 @@
           </button>
         </div>
 
-        <!-- Join with Code Collapsible Box -->
         <div id="joinCodeBox" class="hidden mt-5 pt-5 border-t border-slate-200">
           <label for="inputRoomCode" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5 text-center">
             Inserisci il codice stanza del coordinatore
@@ -544,7 +541,6 @@
           </p>
         </div>
 
-        <!-- Step-by-step AI Evaluation Stage (Visible to everyone until Avanti / Vai al Podio is clicked) -->
         <div id="aiSpotlightStage" class="hidden max-w-xl mx-auto">
           <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-violet-700 mb-2.5 px-1">
             <span id="aiSpotlightCounter">Disegno 1 di 1</span>
@@ -553,10 +549,8 @@
           <div id="aiSpotlightCard"></div>
         </div>
 
-        <!-- Gallery for Indovinate / Giocatori Giudici -->
         <div id="resultsGalleryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-5"></div>
 
-        <!-- Coordinator Step / Round Controls -->
         <div id="resultsCoordinatorActions" class="hidden mt-8 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-center gap-3">
           <button type="button" id="btnNextRound" onclick="app.advanceAfterResults()"
             class="btn-3d w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white font-display font-bold text-lg flex items-center justify-center gap-2">
@@ -694,9 +688,9 @@
     function translatePromptToEnglish(rawText) {
       const text = (rawText || "").toLowerCase();
       const map = [
-        ["hacker", "hooded hacker with glowing visor and terminal code"],
-        ["cappuccio", "wearing a dark hoodie"],
-        ["visore", "with glowing futuristic visor"],
+        ["hacker", "hooded hacker with glowing green visor"],
+        ["cappuccio", "wearing a hoodie"],
+        ["visore", "with glowing visor"],
         ["gatto", "cute cat"],
         ["cane", "cute dog"],
         ["drago", "friendly dragon"],
@@ -723,7 +717,7 @@
       return extras.length > 0 ? `${extras.join(", ")} (${rawText})` : rawText;
     }
 
-    function compressDataUrlToAvatar(rawSrc, timeoutMs = 9500) {
+    function compressSrcToAvatar(rawSrc, timeoutMs = 10000) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.crossOrigin = "anonymous";
@@ -755,12 +749,48 @@
       });
     }
 
+    function extractImageSrcFromPayload(data, contentType = "") {
+      if (!data) return null;
+      if (typeof data === "string") {
+        const trimmed = data.trim();
+        if (trimmed.startsWith("data:image")) return trimmed;
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+        if (trimmed.length > 100 && !trimmed.startsWith("{") && !trimmed.startsWith("<")) {
+          const mime = contentType.includes("jpeg") || contentType.includes("jpg") ? "image/jpeg" : "image/png";
+          return `data:${mime};base64,${trimmed}`;
+        }
+        return null;
+      }
+
+      const candidate =
+        data.imageBase64 ||
+        data.image_base64 ||
+        data.image ||
+        data.b64_json ||
+        data.base64 ||
+        data.url ||
+        data.result?.image ||
+        data.result?.imageBase64 ||
+        data.data?.[0]?.b64_json ||
+        data.data?.[0]?.url ||
+        null;
+
+      if (!candidate) return null;
+      if (typeof candidate === "string") {
+        if (candidate.startsWith("data:image") || candidate.startsWith("http://") || candidate.startsWith("https://")) {
+          return candidate;
+        }
+        return `data:image/png;base64,${candidate}`;
+      }
+      return null;
+    }
+
     async function generateAvatarViaWorker(promptText, styleText) {
       const translated = translatePromptToEnglish(promptText);
-      const finalPrompt = `${styleText}, ${translated}, centered portrait icon, clean vibrant background, high detail`;
+      const finalPrompt = `${styleText}, ${translated}, centered portrait icon, clean background`;
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 11000);
+      const timer = setTimeout(() => controller.abort(), 14000);
 
       try {
         const res = await fetch(WORKER_AVATAR_URL, {
@@ -775,20 +805,36 @@
           throw new Error(`HTTP ${res.status}`);
         }
 
-        const data = await res.json();
-        const rawBase64 = data?.imageBase64 || data?.image || data?.result?.image || "";
-        if (!rawBase64 || typeof rawBase64 !== "string") {
-          throw new Error("Risposta Worker senza immagine");
+        const contentType = res.headers.get("content-type") || "";
+        if (contentType.startsWith("image/")) {
+          const blob = await res.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          try {
+            return await compressSrcToAvatar(objectUrl, 8000);
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
         }
 
-        const src = rawBase64.startsWith("data:image")
-          ? rawBase64
-          : `data:image/png;base64,${rawBase64}`;
+        const rawText = await res.text();
+        let parsed = rawText;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (_) {}
 
-        return await compressDataUrlToAvatar(src, 8000);
+        if (parsed && typeof parsed === "object" && parsed.error) {
+          throw new Error(parsed.error);
+        }
+
+        const imgSrc = extractImageSrcFromPayload(parsed, contentType);
+        if (!imgSrc) {
+          throw new Error("Formato risposta Worker non riconosciuto");
+        }
+
+        return await compressSrcToAvatar(imgSrc, 8000);
       } catch (err) {
         clearTimeout(timer);
-        console.warn("Fallback Canvas locale per avatar:", err);
+        console.warn("Uso avatar locale per profilo:", err);
         return renderCanvasAvatarFallback(promptText, styleText);
       }
     }
@@ -846,13 +892,11 @@
         }
       }
 
-      // Shoulders / Hoodie
       ctx.fillStyle = mainColor;
       ctx.beginPath();
       ctx.arc(64, 126, 40, Math.PI, 0);
       ctx.fill();
 
-      // Head / Hood
       ctx.fillStyle = mainColor;
       ctx.beginPath();
       if (isHacker) {
@@ -867,7 +911,6 @@
       }
       ctx.fill();
 
-      // Inner face
       ctx.fillStyle = isHacker ? "#090d16" : "rgba(255,255,255,0.92)";
       ctx.beginPath();
       if (isHacker) {
@@ -877,7 +920,6 @@
       }
       ctx.fill();
 
-      // Eyes / Visor
       if (isHacker) {
         ctx.fillStyle = "#22c55e";
         ctx.fillRect(38, 54, 52, 10);
@@ -890,7 +932,6 @@
         ctx.beginPath(); ctx.arc(77, 58, 4.5, 0, Math.PI * 2); ctx.fill();
       }
 
-      // Mouth
       ctx.strokeStyle = isHacker ? "#22c55e" : "#0f172a";
       ctx.lineWidth = 2.8;
       ctx.lineCap = "round";
@@ -901,7 +942,7 @@
       return canvas.toDataURL("image/jpeg", 0.8);
     }
 
-    // COMPACT VISION AI (< 1 GB RAM target, preloaded at startup)
+    // COMPACT VISION AI (< 1 GB RAM) WITHOUT "SCHIZZO VELOCE" PENALTY
     class CompactMobileVisionJudge {
       constructor() {
         this.classifier = null;
@@ -997,12 +1038,11 @@
       async evaluateDrawing(dataUrl, targetWordObj) {
         if (!dataUrl || dataUrl.length < 2200) {
           const score = 1;
-          const hitsOutOf100 = 4;
+          const hitsOutOf100 = 5;
           return {
             score,
             hitsOutOf100,
-            recognizedAs: "foglio quasi vuoto",
-            comment: this.buildComment(score, hitsOutOf100, targetWordObj.it, "foglio quasi vuoto")
+            comment: `Su 100 tentativi lo indovinerei solo ${hitsOutOf100} volte: ci sono pochissimi tratti per "${targetWordObj.it}".`
           };
         }
 
@@ -1010,14 +1050,12 @@
         const compactImage = await this.downscaleForLowRam(dataUrl);
 
         let hitsOutOf100 = 0;
-        let recognizedAs = "uno scarabocchio";
+        let detectedLabel = "";
 
         if (this.classifier) {
           try {
             const preds = await this.classifier(compactImage, { topk: 5 });
-            const topLabel = preds?.[0]?.label || "sketch";
-            const topScore = preds?.[0]?.score || 0;
-            recognizedAs = topLabel.split(",")[0].trim();
+            detectedLabel = (preds?.[0]?.label || "").split(",")[0].trim();
 
             const targetMatch = preds.find(p => {
               const l = (p.label || "").toLowerCase();
@@ -1026,10 +1064,10 @@
             });
 
             if (targetMatch) {
-              hitsOutOf100 = Math.round(Math.min(98, Math.max(45, targetMatch.score * 165 + 35)));
+              hitsOutOf100 = Math.round(Math.min(98, Math.max(65, targetMatch.score * 180 + 60)));
             } else {
-              const strokeFactor = Math.min(1, Math.max(0, (compactImage.length - 1800) / 14000));
-              hitsOutOf100 = Math.round(Math.min(55, Math.max(6, (1 - topScore * 0.4) * (15 + strokeFactor * 35))));
+              const detailFactor = Math.min(1, Math.max(0, (compactImage.length - 2000) / 11000));
+              hitsOutOf100 = Math.round(Math.min(85, Math.max(35, 35 + detailFactor * 48)));
             }
           } catch (err) {
             console.warn("Errore classificazione leggera:", err);
@@ -1037,27 +1075,26 @@
         }
 
         if (hitsOutOf100 === 0) {
-          const strokeFactor = Math.min(1, Math.max(0, (compactImage.length - 1800) / 14000));
-          hitsOutOf100 = Math.round(10 + strokeFactor * 68);
-          recognizedAs = strokeFactor > 0.35 ? targetWordObj.it : "uno schizzo veloce";
+          const detailFactor = Math.min(1, Math.max(0, (compactImage.length - 2000) / 11000));
+          hitsOutOf100 = Math.round(Math.min(88, Math.max(40, 40 + detailFactor * 45)));
         }
 
         const score = Math.max(1, Math.min(10, Math.round(hitsOutOf100 / 10)));
         return {
           score,
           hitsOutOf100,
-          recognizedAs,
-          comment: this.buildComment(score, hitsOutOf100, targetWordObj.it, recognizedAs)
+          comment: this.buildComment(score, hitsOutOf100, targetWordObj.it, detectedLabel)
         };
       }
 
-      buildComment(score, hitsOutOf100, targetIt, recognizedAs) {
+      buildComment(score, hitsOutOf100, targetIt, detectedLabel) {
         if (score >= 8) {
-          return `Su 100 tentativi ci azzeccherei ${hitsOutOf100} volte! Si riconosce benissimo "${targetIt}".`;
+          return `Su 100 tentativi lo indovinerei ${hitsOutOf100} volte! Si riconosce molto bene "${targetIt}".`;
         } else if (score >= 5) {
-          return `Su 100 volte lo indovinerei circa ${hitsOutOf100} volte: ha tratti interessanti per "${targetIt}", ma c'è margine!`;
+          const extra = detectedLabel ? ` (ho notato anche elementi vicini a "${detectedLabel}")` : "";
+          return `Su 100 volte lo indovinerei ${hitsOutOf100} volte: il soggetto "${targetIt}" è ben impostato${extra}.`;
         } else {
-          return `Su 100 tentativi lo indovinerei solo ${hitsOutOf100} volte: per me somiglia più a "${recognizedAs}" che a "${targetIt}"!`;
+          return `Su 100 tentativi lo indovinerei ${hitsOutOf100} volte: prova ad aggiungere qualche dettaglio in più per rendere "${targetIt}" ancora più chiaro.`;
         }
       }
     }
@@ -1130,7 +1167,6 @@
         this.setupCanvasEvents();
         window.addEventListener("resize", () => this.resizeCanvasPreservingContent());
 
-        // Lock start/action buttons until model preload completes
         this.setStartupButtonsLocked(true);
         await this.aiJudge.preloadAtStartup();
         this.setStartupButtonsLocked(false);
@@ -1138,7 +1174,6 @@
         const modal = document.getElementById("startupPreloadModal");
         if (modal) modal.classList.add("hidden");
 
-        // Generate real Worker AI avatar once startup lock is lifted
         this.generateAvatar("home", true);
       }
 
@@ -1561,6 +1596,7 @@
             activeDrawerId,
             wordIt: firstWord.it,
             wordEn: firstWord.en,
+            keywords: firstWord.keywords,
             usedWords: [firstWord.it],
             roundStartTime: Date.now(),
             submissions: null,
@@ -1864,7 +1900,6 @@
         }
       }
 
-      // STEP-BY-STEP RESULTS RENDERING (Visible to all until Avanti / Vai al Podio is clicked)
       async renderResultsScreen() {
         const gs = this.roomData.gameState;
         const mode = this.roomData.settings?.mode;
@@ -1916,7 +1951,7 @@
           }
 
           const aiEvals = gs.aiEvaluations || {};
-          let ev = aiEvals[currentSub.playerId];
+          const ev = aiEvals[currentSub.playerId];
 
           if (!ev) {
             document.getElementById("aiSpotlightStatus").textContent = "Valutazione in corso...";
@@ -1938,7 +1973,11 @@
             const evalKey = `${gs.currentRound}_${currentSub.playerId}`;
             if (this.isCoordinator && this.aiEvalBusyRound !== evalKey) {
               this.aiEvalBusyRound = evalKey;
-              const result = await this.aiJudge.evaluateDrawing(currentSub.image, { it: gs.wordIt, en: gs.wordEn });
+              const result = await this.aiJudge.evaluateDrawing(currentSub.image, {
+                it: gs.wordIt,
+                en: gs.wordEn,
+                keywords: gs.keywords || []
+              });
               const currentScore = this.roomData.players?.[currentSub.playerId]?.score || 0;
               await update(ref(db, `rooms/${this.roomCode}`), {
                 [`gameState/aiEvaluations/${currentSub.playerId}`]: result,
@@ -1948,7 +1987,6 @@
             return;
           }
 
-          // Evaluation ready: display it clearly and keep it visible until Avanti / Vai al Podio is clicked
           document.getElementById("aiSpotlightStatus").textContent = "Valutazione Completata";
           const badgeGradient = ev.score >= 7
             ? "from-emerald-500 to-teal-600"
@@ -1996,7 +2034,6 @@
           return;
         }
 
-        // Non-AI modes (Indovinate & Giocatori Giudici)
         spotlightStage.classList.add("hidden");
         gallery.classList.remove("hidden");
 
@@ -2152,6 +2189,7 @@
               activeDrawerId: nextDrawerId,
               wordIt: nextWord.it,
               wordEn: nextWord.en,
+              keywords: nextWord.keywords,
               usedWords: [...usedWords, nextWord.it],
               roundStartTime: Date.now(),
               submissions: null,
