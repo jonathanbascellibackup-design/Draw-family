@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drow Family - Edizione Natalizia (MobileCLIP Locale)</title>
+  <title>Drow Family - Edizione Natalizia con Gemini</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -105,14 +105,14 @@
         <h1 class="font-display text-xl sm:text-2xl font-bold bg-gradient-to-r from-red-700 via-rose-600 to-emerald-700 bg-clip-text text-transparent leading-none">
           Drow Family · Natale
         </h1>
-        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con MobileCLIP</span>
+        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con Gemini Flash-Lite</span>
       </div>
     </div>
 
     <div class="flex items-center gap-2">
       <div id="aiStatusBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-red-200 text-xs font-semibold text-slate-700 shadow-sm">
-        <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
-        <span id="aiStatusText">MobileCLIP: Caricamento...</span>
+        <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span id="aiStatusText">Gemini Flash-Lite</span>
       </div>
     </div>
   </header>
@@ -281,7 +281,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">bascellIA</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    MobileCLIP locale prova 10 volte sulla lista JSON e poi commenta il voto!
+                    Gemini riceve la lista JSON ("che è?"), prova 10 volte e poi commenta il punteggio!
                   </p>
                 </button>
 
@@ -292,7 +292,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">Indovinate</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    Uno disegna, gli altri indovinano e MobileCLIP dà un voto: media tra tentativi e AI!
+                    Uno disegna, gli altri indovinano e Gemini dà un voto: media tra tentativi e AI!
                   </p>
                 </button>
 
@@ -342,11 +342,11 @@
 
             <div id="bascelliaInfoBox" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
               <div class="text-xs text-emerald-950">
-                <strong class="font-bold block">MobileCLIP S0 Locale (zero limiti token):</strong>
-                Chiede "che è?" confrontando l'immagine con la lista JSON, conta i tentativi azzeccati su 10 e poi commenta il voto.
+                <strong class="font-bold block">Gemini Flash-Lite (risparmio token):</strong>
+                Chiede "che è?" con la lista JSON, conta i tentativi azzeccati su 10 e poi commenta conoscendo voto e risposta esatta.
               </div>
               <span class="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-200 text-emerald-900 text-xs font-bold">
-                Locale
+                Flash-Lite
               </span>
             </div>
 
@@ -524,7 +524,7 @@
         <div id="aiSpotlightStage" class="hidden max-w-xl mx-auto">
           <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-red-700 mb-2.5 px-1">
             <span id="aiSpotlightCounter">Disegno 1 di 1</span>
-            <span id="aiSpotlightStatus">Analisi MobileCLIP in corso...</span>
+            <span id="aiSpotlightStatus">Analisi Gemini in corso...</span>
           </div>
           <div id="aiSpotlightCard"></div>
         </div>
@@ -579,7 +579,7 @@
   </main>
 
   <!-- ======================================================================= -->
-  <!-- JAVASCRIPT: FIREBASE REALTIME DB + parole-natale.json + immages/ + CLIP -->
+  <!-- JAVASCRIPT: FIREBASE REALTIME DB + parole-natale.json + immages/ + AI -->
   <!-- ======================================================================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
@@ -597,6 +597,8 @@
 
     const IMAGES_FOLDER = "immages";
     const WORDS_JSON_FILE = "parole-natale.json";
+    const GEMINI_API_KEY = "AQ.Ab8RN6ICoSmNuHiNDVPtMYfHSBwr-U_Yozq-wf8zJt1b_TqP3Q";
+    const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDBhW0PTKz2BepkK4a0EqHuye9k8Gei2Dc",
@@ -646,7 +648,6 @@
       try {
         const res = await fetch(filename, { cache: "no-store" });
         if (!res.ok) {
-          console.warn(`Impossibile leggere ${filename} (HTTP ${res.status}), uso elenco natalizio di backup.`);
           return FALLBACK_WORD_BANK;
         }
         const data = await res.json();
@@ -654,13 +655,8 @@
           ? data
           : (Array.isArray(data?.parole) ? data.parole : (Array.isArray(data?.words) ? data.words : []));
         const parsed = rawList.map(normalizeWordEntry).filter(Boolean);
-        if (parsed.length > 0) {
-          return parsed;
-        }
-        console.warn(`${filename} non contiene parole valide, uso elenco natalizio di backup.`);
-        return FALLBACK_WORD_BANK;
-      } catch (err) {
-        console.warn(`Errore caricamento ${filename}, uso elenco natalizio di backup:`, err);
+        return parsed.length > 0 ? parsed : FALLBACK_WORD_BANK;
+      } catch (_) {
         return FALLBACK_WORD_BANK;
       }
     }
@@ -752,12 +748,14 @@
       return found;
     }
 
-    // FAST LOCAL MODEL: Xenova/mobileclip_s0 (zero-shot-image-classification)
-    class FastMobileClipSketchJudge {
+    // GEMINI FLASH-LITE JUDGE:
+    // Step A (blind): asks "Che è?" using ONLY the JSON word list (no target word).
+    // Step B: computes score out of 10 from the blind guesses matching the target word.
+    // Step C: builds a short comment AFTER knowing the score and exact target word.
+    class GeminiFlashLiteSketchJudge {
       constructor() {
-        this.zeroShotClassifier = null;
-        this.loadingPromise = null;
-        this.isReady = false;
+        this.apiKey = GEMINI_API_KEY;
+        this.model = GEMINI_MODEL;
       }
 
       setBadge(state, text) {
@@ -768,153 +766,145 @@
         dot.className = "w-2.5 h-2.5 rounded-full ";
         if (state === "ready") dot.className += "bg-emerald-500";
         else if (state === "loading") dot.className += "bg-amber-400 animate-ping";
-        else dot.className += "bg-emerald-600";
+        else dot.className += "bg-rose-500";
       }
 
-      async ensureModelReady() {
-        if (this.isReady && this.zeroShotClassifier) return this.zeroShotClassifier;
-        if (this.loadingPromise) return this.loadingPromise;
-
-        this.setBadge("loading", "MobileCLIP: Caricamento...");
-
-        this.loadingPromise = (async () => {
-          const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1");
-          env.allowLocalModels = false;
-          env.useBrowserCache = true;
-          if (env.backends?.onnx?.wasm) {
-            env.backends.onnx.wasm.numThreads = 1;
-          }
-
-          this.zeroShotClassifier = await pipeline(
-            "zero-shot-image-classification",
-            "Xenova/mobileclip_s0"
-          );
-
-          this.isReady = true;
-          this.setBadge("ready", "MobileCLIP Pronto");
-          return this.zeroShotClassifier;
-        })();
-
-        return this.loadingPromise;
+      parseBase64Jpeg(dataUrl) {
+        if (!dataUrl || typeof dataUrl !== "string") return null;
+        const parts = dataUrl.split(",");
+        if (parts.length !== 2) return null;
+        const mimeMatch = parts[0].match(/data:(.*?);base64/);
+        return {
+          mimeType: mimeMatch?.[1] || "image/jpeg",
+          data: parts[1]
+        };
       }
 
-      hasMeaningfulInk(dataUrl) {
-        return new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            const w = 96;
-            const h = 96;
-            const c = document.createElement("canvas");
-            c.width = w;
-            c.height = h;
-            const ctx = c.getContext("2d");
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, w, h);
-            ctx.drawImage(img, 0, 0, w, h);
-            const { data } = ctx.getImageData(0, 0, w, h);
-            let ink = 0;
-            for (let i = 0; i < data.length; i += 4) {
-              if (!(data[i] > 245 && data[i + 1] > 245 && data[i + 2] > 245)) {
-                ink++;
-              }
+      async callGemini(contents, maxOutputTokens = 260) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents,
+            generationConfig: {
+              temperature: 0.2,
+              maxOutputTokens,
+              responseMimeType: "application/json"
             }
-            resolve((ink / (w * h)) >= 0.01);
-          };
-          img.onerror = () => resolve(false);
-          img.src = dataUrl;
+          })
         });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          throw new Error(`Gemini HTTP ${res.status}: ${errText.slice(0, 140)}`);
+        }
+        const json = await res.json();
+        const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        return JSON.parse(cleaned);
       }
 
-      buildCommentAfterScore({ score, targetWord, topClipGuess }) {
-        if (score === 0) {
-          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): 0/10 tentativi azzeccati.`;
+      async askBlindWhatIsIt(imagePart, wordList) {
+        const listNames = wordList.map(w => w.it).slice(0, 60);
+        const prompt = [
+          `Che è? Scegli SOLO dalla lista: ${JSON.stringify(listNames)}.`,
+          `Fai 10 tentativi di riconoscimento cieco del disegno.`,
+          `Rispondi SOLO JSON: {"tentativi":["...","..."]}` // 10 elementi
+        ].join(" ");
+
+        const parsed = await this.callGemini([
+          {
+            role: "user",
+            parts: [
+              { inlineData: imagePart },
+              { text: prompt }
+            ]
+          }
+        ], 220);
+
+        const attempts = Array.isArray(parsed?.tentativi)
+          ? parsed.tentativi.map(x => String(x || "").trim()).filter(Boolean).slice(0, 10)
+          : [];
+
+        while (attempts.length < 10) {
+          attempts.push(attempts[0] || listNames[0] || "incerto");
         }
-        if (score <= 3) {
-          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): solo ${score}/10 tentativi centrati.`;
+        return attempts;
+      }
+
+      countHitsOutOf10(attempts, targetIt) {
+        const normTarget = (targetIt || "").toLowerCase().trim();
+        let hits = 0;
+        for (const guess of attempts) {
+          const g = (guess || "").toLowerCase().trim();
+          if (!g) continue;
+          if (g === normTarget || (normTarget.length > 3 && (g.includes(normTarget) || normTarget.includes(g)))) {
+            hits++;
+          }
         }
-        if (score <= 6) {
-          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): ${score}/10 tentativi azzeccati.`;
-        }
-        if (score <= 8) {
-          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): ben ${score}/10 tentativi indovinati!`;
-        }
-        return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): ${score}/10 tentativi indovinati!`;
+        return Math.max(0, Math.min(10, hits));
+      }
+
+      async generateCommentAfterScoreAndAnswer({ score, targetWord, attempts }) {
+        const sampleGuess = attempts?.[0] || "nulla";
+        const prompt = [
+          `Risposta esatta: "${targetWord}". Punteggio ottenuto: ${score}/10. Primo tentativo cieco: "${sampleGuess}".`,
+          `Scrivi un commento brevissimo (max 1 frase in italiano) coerente col punteggio.`,
+          `Rispondi SOLO JSON: {"commento":"..."}`
+        ].join(" ");
+
+        const parsed = await this.callGemini([
+          { role: "user", parts: [{ text: prompt }] }
+        ], 120);
+
+        const comment = String(parsed?.commento || "").trim();
+        return comment || `Voto ${score}/10 per "${targetWord}".`;
       }
 
       async evaluateDrawing(dataUrl, targetWordObj, jsonWordList = FALLBACK_WORD_BANK) {
         const targetIt = targetWordObj?.it || "soggetto natalizio";
-        const targetEn = (targetWordObj?.en || targetIt).toLowerCase().trim();
+        const imagePart = this.parseBase64Jpeg(dataUrl);
 
-        const hasInk = await this.hasMeaningfulInk(dataUrl);
-        if (!hasInk) {
+        if (!imagePart || !dataUrl || dataUrl.length < 1200) {
           const score = 0;
           return {
             score,
             hitsOutOf100: 0,
-            comment: this.buildCommentAfterScore({
-              score,
-              targetWord: targetIt,
-              topClipGuess: "foglio vuoto"
-            })
+            comment: `Voto 0/10 · Risposta esatta "${targetIt}": disegno assente o troppo scarno.`
           };
         }
 
-        const classifier = await this.ensureModelReady();
+        this.setBadge("loading", "Gemini: Valutazione...");
+        try {
+          const list = Array.isArray(jsonWordList) && jsonWordList.length > 0
+            ? jsonWordList
+            : FALLBACK_WORD_BANK;
 
-        const list = Array.isArray(jsonWordList) && jsonWordList.length > 0
-          ? jsonWordList
-          : FALLBACK_WORD_BANK;
+          // 1) Blind "Che è?" using ONLY the JSON list (no target word)
+          const attempts = await this.askBlindWhatIsIt(imagePart, list);
 
-        // Blind question ("Che è?"): send ONLY the drawing and candidate labels from JSON list
-        const candidateLabels = list.map(item => `a drawing of ${item.en || item.it}`);
-        const outputs = await classifier(dataUrl, candidateLabels);
+          // 2) Score out of 10 based on how many attempts match the target word
+          const score = this.countHitsOutOf10(attempts, targetIt);
+          const hitsOutOf100 = score * 10;
 
-        const ranked = (outputs || []).map((out, idx) => {
-          const matchedEntry = list[idx] || list[0];
+          // 3) Short comment generated AFTER giving score and exact answer
+          const comment = await this.generateCommentAfterScoreAndAnswer({
+            score,
+            targetWord: targetIt,
+            attempts
+          });
+
+          this.setBadge("ready", "Gemini Flash-Lite");
+          return { score, hitsOutOf100, comment };
+        } catch (err) {
+          console.error("Errore valutazione Gemini:", err);
+          this.setBadge("error", "Gemini: Errore");
           return {
-            it: matchedEntry.it,
-            en: (matchedEntry.en || matchedEntry.it).toLowerCase().trim(),
-            score: Number(out.score || 0)
+            score: 0,
+            hitsOutOf100: 0,
+            comment: `Voto 0/10 · Risposta esatta "${targetIt}": errore durante la chiamata API (${err.message}).`
           };
-        });
-
-        const totalProb = ranked.reduce((acc, r) => acc + r.score, 0) || 1;
-        const normalized = ranked.map(r => ({ ...r, prob: r.score / totalProb }));
-        normalized.sort((a, b) => b.prob - a.prob);
-
-        const topClipGuess = normalized[0]?.it || "incerto";
-
-        // 10 attempts based on MobileCLIP's probability distribution over the JSON list
-        let hits = 0;
-        let cumulative = 0;
-        const thresholds = normalized.map(item => {
-          cumulative += item.prob;
-          return { item, cumulative };
-        });
-
-        for (let attempt = 0; attempt < 10; attempt++) {
-          const samplePoint = (attempt + 0.5) / 10;
-          const chosen = thresholds.find(t => samplePoint <= t.cumulative)?.item || normalized[0];
-          if (chosen && (chosen.en === targetEn || chosen.it.toLowerCase() === targetIt.toLowerCase())) {
-            hits++;
-          }
         }
-
-        const score = Math.max(0, Math.min(10, hits));
-        const hitsOutOf100 = score * 10;
-
-        // Comment generated AFTER knowing the score and exact answer
-        const comment = this.buildCommentAfterScore({
-          score,
-          targetWord: targetIt,
-          topClipGuess
-        });
-
-        return {
-          score,
-          hitsOutOf100,
-          comment
-        };
       }
     }
 
@@ -950,7 +940,7 @@
         this.hasSubmittedCurrentRound = false;
         this.aiEvalBusyRound = null;
         this.indovinateEvalBusyRound = null;
-        this.aiJudge = new FastMobileClipSketchJudge();
+        this.aiJudge = new GeminiFlashLiteSketchJudge();
 
         this.initUI();
       }
@@ -991,11 +981,6 @@
         } else {
           document.getElementById("noImagesHint").classList.remove("hidden");
         }
-
-        // Start loading MobileCLIP in background without blocking the UI
-        this.aiJudge.ensureModelReady().catch((err) => {
-          console.warn("Caricamento MobileCLIP in background:", err);
-        });
       }
 
       renderAvatarGalleries() {
@@ -1355,7 +1340,7 @@
         document.getElementById("selectDrawingsCount").value = settings.drawingsPerPlayer;
         document.getElementById("selectRoundTime").value = settings.roundDuration;
 
-        const modeNames = { bascellIA: "bascellIA (MobileCLIP)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
+        const modeNames = { bascellIA: "bascellIA (Gemini)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
         document.getElementById("guestViewMode").textContent = modeNames[settings.mode] || settings.mode;
         document.getElementById("guestViewDrawings").textContent = `${settings.drawingsPerPlayer} a testa`;
         document.getElementById("guestViewTime").textContent = `${settings.roundDuration} sec`;
@@ -1381,9 +1366,6 @@
         if (!this.isCoordinator || !this.roomCode) return;
         this.highlightModeCard(mode);
         await update(ref(db, `rooms/${this.roomCode}/settings`), { mode });
-        if (mode === "bascellIA" || mode === "indovinate") {
-          this.aiJudge.ensureModelReady().catch(() => {});
-        }
       }
 
       async syncRoomSettings() {
@@ -1413,10 +1395,6 @@
         if ((mode === "indovinate" || mode === "giudici") && players.length < 2) {
           this.showToast("Servono almeno 2 giocatori per questa modalità!", "warning");
           return;
-        }
-
-        if (mode === "bascellIA" || mode === "indovinate") {
-          this.aiJudge.ensureModelReady().catch(() => {});
         }
 
         const scoreUpdates = {};
@@ -1476,8 +1454,8 @@
         document.getElementById("hudRoundTotal").textContent = gs.totalRounds;
 
         const modeLabels = {
-          bascellIA: "Modalità: bascellIA (MobileCLIP)",
-          indovinate: "Modalità: Indovinate + MobileCLIP",
+          bascellIA: "Modalità: bascellIA (Gemini)",
+          indovinate: "Modalità: Indovinate + Gemini",
           giudici: "Modalità: Giocatori Giudici"
         };
         document.getElementById("hudModeLabel").textContent = modeLabels[mode] || mode;
@@ -1498,7 +1476,7 @@
           guessBox.classList.remove("hidden");
           document.getElementById("guessChatFeed").innerHTML = `
             <div class="text-xs text-slate-400 italic text-center py-1">
-              Indovina la parola natalizia! A fine manche MobileCLIP valuterà il disegno e farà la media con i tentativi.
+              Indovina la parola natalizia! A fine manche Gemini valuterà il disegno e farà la media con i tentativi.
             </div>
           `;
 
@@ -1774,7 +1752,7 @@
         if (mode === "bascellIA") {
           spotlightStage.classList.remove("hidden");
           gallery.classList.add("hidden");
-          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione MobileCLIP Step-by-Step";
+          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione Gemini Step-by-Step";
           document.getElementById("resultsMainTitle").textContent = "Verdetto Natalizio di bascellIA";
 
           const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
@@ -1810,7 +1788,7 @@
           const ev = aiEvals[currentSub.playerId];
 
           if (!ev) {
-            document.getElementById("aiSpotlightStatus").textContent = "Inferenza MobileCLIP in corso...";
+            document.getElementById("aiSpotlightStatus").textContent = "Domanda 'Che è?' in corso...";
             document.getElementById("aiSpotlightCard").innerHTML = `
               <div class="rounded-3xl border-2 border-red-200 bg-red-50/60 p-6 text-center space-y-4">
                 <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
@@ -1819,7 +1797,7 @@
                 </div>
                 <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-red-100 mx-auto" />
                 <div class="font-display font-bold text-red-800 text-base">
-                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>MobileCLIP sta provando a indovinare dalla lista JSON...
+                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>Gemini sta provando a indovinare dalla lista JSON...
                 </div>
               </div>
             `;
@@ -1956,7 +1934,7 @@
             }
           }
 
-          document.getElementById("resultsSubtitleBadge").textContent = "Media Tentativi + MobileCLIP";
+          document.getElementById("resultsSubtitleBadge").textContent = "Media Tentativi + Gemini";
           document.getElementById("resultsMainTitle").textContent = gs.winnerName
             ? `🎄 ${gs.winnerName} ha indovinato! Voto medio: ${combined ? combined.averageScore : "..."}/10`
             : `Tempo scaduto! Voto medio: ${combined ? combined.averageScore : "..."}/10`;
@@ -1964,7 +1942,7 @@
           gallery.innerHTML = submissions.map(sub => {
             const avgDisplay = combined ? `${combined.averageScore}/10` : "Calcolo...";
             const breakdownText = combined
-              ? `Tentativi: <strong>${combined.attemptsScore}/10</strong> · MobileCLIP: <strong>${combined.aiScore}/10</strong> · Media: <strong>${combined.averageScore}/10</strong>`
+              ? `Tentativi: <strong>${combined.attemptsScore}/10</strong> · Gemini: <strong>${combined.aiScore}/10</strong> · Media: <strong>${combined.averageScore}/10</strong>`
               : "Analisi del disegno natalizio in corso...";
             const commentText = combined?.aiComment || "";
 
@@ -2323,13 +2301,13 @@
 
       exportOptimizedCanvasDataUrl() {
         const tempCanvas = document.createElement("canvas");
-        tempCanvas.width = 480;
-        tempCanvas.height = 360;
+        tempCanvas.width = 384;
+        tempCanvas.height = 288;
         const tctx = tempCanvas.getContext("2d");
         tctx.fillStyle = "#ffffff";
-        tctx.fillRect(0, 0, 480, 360);
-        tctx.drawImage(this.canvas, 0, 0, 480, 360);
-        return tempCanvas.toDataURL("image/jpeg", 0.68);
+        tctx.fillRect(0, 0, 384, 288);
+        tctx.drawImage(this.canvas, 0, 0, 384, 288);
+        return tempCanvas.toDataURL("image/jpeg", 0.55);
       }
 
       escapeHTML(str) {
