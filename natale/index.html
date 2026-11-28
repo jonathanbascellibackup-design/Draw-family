@@ -716,60 +716,76 @@
       });
     }
 
-    async function tryParseFolderListing(folder) {
+    function normalizeImagePath(folder, rawName) {
+      const clean = String(rawName || "").trim().replace(/^\/+/, "");
+      if (!clean) return null;
+      const path = clean.startsWith(`${folder}/`) ? clean : `${folder}/${clean}`;
+      const fileOnly = path.split("/").pop().split("?")[0];
+      const baseKey = fileOnly.replace(/\.[^.]+$/, "").toLowerCase();
+      if (!baseKey) return null;
+      return { path, baseKey, fileOnly };
+    }
+
+    async function readManifestCandidates(folder) {
       try {
-        const res = await fetch(`${folder}/`, { cache: "no-store" });
+        const res = await fetch(`${folder}/manifest.json`, { cache: "no-store" });
         if (!res.ok) return [];
-        const htmlText = await res.text();
-        if (!htmlText.includes("<a")) return [];
-        const doc = new DOMParser().parseFromString(htmlText, "text/html");
-        const candidates = [];
-        doc.querySelectorAll("a").forEach((a) => {
-          const href = (a.getAttribute("href") || "").trim();
-          if (IMAGE_EXT_REGEX.test(href)) {
-            candidates.push(decodeURIComponent(href.split("/").pop()));
-          }
-        });
-        return candidates;
+        const data = await res.json();
+        const list = Array.isArray(data)
+          ? data
+          : (Array.isArray(data?.files) ? data.files : []);
+        return list
+          .map(item => (typeof item === "string" ? item : item?.file))
+          .filter(Boolean);
       } catch (_) {
         return [];
       }
     }
 
     async function discoverImagesInFolder(folder = IMAGES_FOLDER) {
+      const candidates = [];
+      for (let i = 1; i <= 30; i++) {
+        candidates.push(`${i}.png`);
+        candidates.push(`${i}.jpg`);
+      }
+
+      const manifestItems = await readManifestCandidates(folder);
+      candidates.push(...manifestItems);
+
+      // Deduplica i candidati per percorso normalizzato prima di fare le richieste
+      const uniqueCandidates = [];
+      const queuedPaths = new Set();
+      for (const raw of candidates) {
+        const norm = normalizeImagePath(folder, raw);
+        if (!norm || queuedPaths.has(norm.path)) continue;
+        queuedPaths.add(norm.path);
+        uniqueCandidates.push(norm);
+      }
+
+      // Controlla contemporaneamente 1..30.png/jpg e le voci del JSON
+      const results = await Promise.all(
+        uniqueCandidates.map(async (item) => {
+          const exists = await checkImageExists(item.path);
+          return exists ? item : null;
+        })
+      );
+
+      // Rimuove eventuali doppioni (es. stesso numero sia in .png che in .jpg o ripetuto nel JSON)
       const found = [];
-      const seen = new Set();
+      const seenPaths = new Set();
+      const seenBaseKeys = new Set();
 
-      const addCandidate = async (filename, allowWithoutExt = false) => {
-        const clean = String(filename || "").trim().replace(/^\/+/, "");
-        if (!clean) return;
-        if (!allowWithoutExt && !IMAGE_EXT_REGEX.test(clean)) return;
-        const path = clean.startsWith(`${folder}/`) ? clean : `${folder}/${clean}`;
-        if (seen.has(path)) return;
-        if (await checkImageExists(path)) {
-          seen.add(path);
-          const baseName = path.split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
-          found.push({
-            path,
-            label: baseName || path
-          });
-        }
-      };
+      for (const item of results) {
+        if (!item) continue;
+        if (seenPaths.has(item.path) || seenBaseKeys.has(item.baseKey)) continue;
+        seenPaths.add(item.path);
+        seenBaseKeys.add(item.baseKey);
 
-      try {
-        const res = await fetch(`${folder}/manifest.json`, { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          const list = Array.isArray(data) ? data : (Array.isArray(data?.files) ? data.files : []);
-          for (const item of list) {
-            await addCandidate(typeof item === "string" ? item : item?.file, true);
-          }
-        }
-      } catch (_) {}
-
-      const listedFiles = await tryParseFolderListing(folder);
-      for (const fname of listedFiles) {
-        await addCandidate(fname, false);
+        const label = item.fileOnly.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+        found.push({
+          path: item.path,
+          label: label || item.fileOnly
+        });
       }
 
       return found;
@@ -868,7 +884,6 @@
             let greenCount = 0;
             let brownCount = 0;
             let redCount = 0;
-            let whiteOrSnowCount = 0;
             let brightDetailCount = 0;
 
             let minX = size, maxX = -1, minY = size, maxY = -1;
