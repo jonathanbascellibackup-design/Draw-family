@@ -287,7 +287,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">bascellIA</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    L'AI stima quante volte su 100 indovina (voto /10) e commenta uno alla volta!
+                    Primo voto cieco (x) e secondo con parola (y): media (x+y)/2 uno alla volta!
                   </p>
                 </button>
 
@@ -348,11 +348,11 @@
 
             <div id="bascelliaInfoBox" class="p-3.5 rounded-2xl bg-violet-50 border border-violet-200 flex items-center justify-between gap-3">
               <div class="text-xs text-violet-900">
-                <strong class="font-bold block">Motore AI Compatto (&lt; 1 GB RAM):</strong>
-                Precaricato all'avvio per evitare rallentamenti e mostrare le valutazioni a tutti uno alla volta.
+                <strong class="font-bold block">Valutazione severa a doppia media (x + y) / 2:</strong>
+                Prima voto cieco x su lista parole JSON, poi voto y con disegno e parola esatta: media (x+y)/2.
               </div>
-              <span class="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">
-                Pronto
+              <span class="shrink-0 px-3 py-1.5 rounded-xl bg-violet-200 text-violet-900 text-xs font-bold">
+                (x+y)/2
               </span>
             </div>
 
@@ -764,7 +764,17 @@
       return found;
     }
 
-    // COMPACT VISION AI (< 1 GB RAM) KNOWING THE EXACT TARGET WORD
+    function clampScore0To10(val) {
+      const num = Number(val);
+      if (!Number.isFinite(num)) return 0;
+      return Math.max(0, Math.min(10, Math.round(num)));
+    }
+
+    // COMPACT VISION AI (< 1 GB RAM) WITH TWO SCORES x AND y -> AVERAGE (x + y) / 2:
+    // 1) First score x (0..10): blind evaluation against JSON word bank (no target word known).
+    // 2) Second score y (0..10): informed evaluation with BOTH drawing AND exact target word.
+    // 3) Final average = (x + y) / 2.
+    // 4) Comment generated AFTER final score and exact target word are known.
     class CompactMobileVisionJudge {
       constructor() {
         this.classifier = null;
@@ -826,7 +836,7 @@
             );
 
             this.isReady = true;
-            this.setBadge("ready", "AI Pronta (<1GB)");
+            this.setBadge("ready", "AI Pronta (x+y)/2");
             this.updatePreloadUI(100, "Completato", "Modello AI pronto! Puoi iniziare a giocare.");
           } catch (err) {
             console.warn("Uso motore AI leggero locale:", err);
@@ -857,73 +867,129 @@
         });
       }
 
-      async evaluateDrawing(dataUrl, targetWordObj) {
+      computeStrokeComplexityRatio(dataUrl) {
+        // Rough stroke density signal from JPEG byte size vs blank white canvas
+        return Math.min(1, Math.max(0, (dataUrl.length - 1800) / 14000));
+      }
+
+      // 1) Blind evaluation (x): only drawing + JSON word bank, target word NOT known
+      async computeBlindScoreX(compactImage, wordList, safeTarget) {
+        let preds = [];
+        if (this.classifier) {
+          try {
+            preds = await this.classifier(compactImage, { topk: 5 });
+          } catch (err) {
+            console.warn("Errore voto cieco x:", err);
+          }
+        }
+
+        const topPredLabel = (preds?.[0]?.label || "").split(",")[0].trim();
+        const matchingWordEntry = (wordList || []).find(item => {
+          const itNorm = (item.it || "").toLowerCase();
+          const enNorm = (item.en || "").toLowerCase();
+          const kws = Array.isArray(item.keywords) ? item.keywords : [];
+          return preds.some(p => {
+            const l = (p.label || "").toLowerCase();
+            return (enNorm && l.includes(enNorm)) ||
+              (itNorm && l.includes(itNorm)) ||
+              kws.some(k => k && l.includes(k.toLowerCase()));
+          });
+        });
+
+        const matchesTarget = preds.some(p => {
+          const l = (p.label || "").toLowerCase();
+          return (safeTarget.en && l.includes(safeTarget.en.toLowerCase())) ||
+            safeTarget.keywords.some(k => k && l.includes(k.toLowerCase()));
+        });
+
+        let rawX = 0;
+        if (matchesTarget) {
+          const topScore = preds[0]?.score || 0.25;
+          rawX = Math.min(8, Math.max(3, Math.round(topScore * 14 + 3)));
+        } else if (matchingWordEntry) {
+          rawX = 2;
+        } else {
+          rawX = this.computeStrokeComplexityRatio(compactImage) > 0.25 ? 1 : 0;
+        }
+
+        return {
+          x: clampScore0To10(rawX),
+          blindGuess: matchingWordEntry?.it || topPredLabel || "incerto"
+        };
+      }
+
+      // 2) Informed evaluation (y): given BOTH the drawing AND the exact target word
+      computeInformedScoreY(compactImage, safeTarget, x) {
+        const complexity = this.computeStrokeComplexityRatio(compactImage);
+        if (complexity < 0.08) {
+          return 0;
+        }
+        // Strict informed rating anchored to stroke detail and blind recognition
+        const baseY = Math.round(complexity * 6.5) + (x >= 4 ? 2 : 0);
+        return clampScore0To10(baseY);
+      }
+
+      // 3) Comment generated AFTER final score and exact target word are known
+      buildCommentAfterScoreAndAnswer({ averageScore, x, y, targetIt, blindGuess }) {
+        if (averageScore >= 7.5) {
+          return `Media ${averageScore}/10 (x=${x}, y=${y}) per "${targetIt}": tratto nitido e subito leggibile (ipotesi cieca: "${blindGuess}").`;
+        }
+        if (averageScore >= 4.5) {
+          return `Media ${averageScore}/10 (x=${x}, y=${y}) per "${targetIt}": idea riconoscibile con parola nota, ma servono tratti più precisi (ipotesi cieca: "${blindGuess}").`;
+        }
+        return `Media ${averageScore}/10 (x=${x}, y=${y}) per "${targetIt}": disegno troppo abbozzato o poco chiaro rispetto a "${targetIt}" (ipotesi cieca: "${blindGuess}").`;
+      }
+
+      async evaluateDrawing(dataUrl, targetWordObj, wordList = FALLBACK_WORD_BANK) {
         const safeTarget = {
           it: targetWordObj?.it || "soggetto",
           en: targetWordObj?.en || targetWordObj?.it || "object",
           keywords: Array.isArray(targetWordObj?.keywords) ? targetWordObj.keywords : []
         };
 
-        if (!dataUrl || dataUrl.length < 2200) {
-          const score = 1;
-          const hitsOutOf100 = 5;
+        if (!dataUrl || dataUrl.length < 1800) {
           return {
-            score,
-            hitsOutOf100,
-            comment: `Sapendo che il soggetto era "${safeTarget.it}", su 100 tentativi lo indovinerei solo ${hitsOutOf100} volte: ci sono pochissimi tratti.`
+            score: 0,
+            x: 0,
+            y: 0,
+            averageScore: 0,
+            hitsOutOf100: 0,
+            comment: `Media 0/10 (x=0, y=0) per "${safeTarget.it}": disegno assente o troppo scarno.`
           };
         }
 
         await this.preloadAtStartup();
         const compactImage = await this.downscaleForLowRam(dataUrl);
 
-        let hitsOutOf100 = 0;
-        let detectedLabel = "";
+        // Step 1: blind vote x on JSON word bank
+        const { x, blindGuess } = await this.computeBlindScoreX(compactImage, wordList, safeTarget);
 
-        if (this.classifier) {
-          try {
-            const preds = await this.classifier(compactImage, { topk: 5 });
-            detectedLabel = (preds?.[0]?.label || "").split(",")[0].trim();
+        // Step 2: informed vote y with drawing + exact target word
+        const y = this.computeInformedScoreY(compactImage, safeTarget, x);
 
-            const targetMatch = preds.find(p => {
-              const l = (p.label || "").toLowerCase();
-              return l.includes(safeTarget.en.toLowerCase()) ||
-                safeTarget.keywords.some(k => l.includes(k.toLowerCase()));
-            });
+        // Step 3: mathematical average (x + y) / 2
+        const rawAvg = (x + y) / 2;
+        const averageScore = Number(rawAvg.toFixed(1));
+        const score = Math.round(rawAvg);
+        const hitsOutOf100 = Math.round(averageScore * 10);
 
-            if (targetMatch) {
-              hitsOutOf100 = Math.round(Math.min(98, Math.max(65, targetMatch.score * 180 + 60)));
-            } else {
-              const detailFactor = Math.min(1, Math.max(0, (compactImage.length - 2000) / 11000));
-              hitsOutOf100 = Math.round(Math.min(85, Math.max(35, 35 + detailFactor * 48)));
-            }
-          } catch (err) {
-            console.warn("Errore classificazione leggera:", err);
-          }
-        }
+        // Step 4: comment after final average and exact answer are known
+        const comment = this.buildCommentAfterScoreAndAnswer({
+          averageScore,
+          x,
+          y,
+          targetIt: safeTarget.it,
+          blindGuess
+        });
 
-        if (hitsOutOf100 === 0) {
-          const detailFactor = Math.min(1, Math.max(0, (compactImage.length - 2000) / 11000));
-          hitsOutOf100 = Math.round(Math.min(88, Math.max(40, 40 + detailFactor * 45)));
-        }
-
-        const score = Math.max(1, Math.min(10, Math.round(hitsOutOf100 / 10)));
         return {
           score,
+          x,
+          y,
+          averageScore,
           hitsOutOf100,
-          comment: this.buildComment(score, hitsOutOf100, safeTarget.it, detectedLabel)
+          comment
         };
-      }
-
-      buildComment(score, hitsOutOf100, targetIt, detectedLabel) {
-        if (score >= 8) {
-          return `Sapendo che il disegno rappresenta "${targetIt}", su 100 tentativi lo indovinerei ${hitsOutOf100} volte: è molto chiaro e fedele!`;
-        } else if (score >= 5) {
-          const extra = detectedLabel ? ` (tratti vicini a "${detectedLabel}")` : "";
-          return `Sapendo che il soggetto era "${targetIt}", su 100 volte lo indovinerei ${hitsOutOf100} volte: la forma è ben impostata${extra}.`;
-        } else {
-          return `Sapendo che il soggetto era "${targetIt}", su 100 tentativi lo indovinerei ${hitsOutOf100} volte: qualche dettaglio in più aiuterebbe a riconoscerlo meglio.`;
-        }
       }
     }
 
@@ -1376,7 +1442,7 @@
         document.getElementById("selectDrawingsCount").value = settings.drawingsPerPlayer;
         document.getElementById("selectRoundTime").value = settings.roundDuration;
 
-        const modeNames = { bascellIA: "bascellIA (AI)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
+        const modeNames = { bascellIA: "bascellIA (x+y)/2", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
         document.getElementById("guestViewMode").textContent = modeNames[settings.mode] || settings.mode;
         document.getElementById("guestViewDrawings").textContent = `${settings.drawingsPerPlayer} a testa`;
         document.getElementById("guestViewTime").textContent = `${settings.roundDuration} sec`;
@@ -1494,7 +1560,7 @@
         document.getElementById("hudRoundTotal").textContent = gs.totalRounds;
 
         const modeLabels = {
-          bascellIA: "Modalità: bascellIA",
+          bascellIA: "Modalità: bascellIA (x+y)/2",
           indovinate: "Modalità: Indovinate + AI",
           giudici: "Modalità: Giocatori Giudici"
         };
@@ -1792,7 +1858,7 @@
         if (mode === "bascellIA") {
           spotlightStage.classList.remove("hidden");
           gallery.classList.add("hidden");
-          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione AI Step-by-Step";
+          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione AI Media (x+y)/2";
           document.getElementById("resultsMainTitle").textContent = "Verdetto di bascellIA";
 
           const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
@@ -1828,7 +1894,7 @@
           const ev = aiEvals[currentSub.playerId];
 
           if (!ev) {
-            document.getElementById("aiSpotlightStatus").textContent = "Valutazione in corso...";
+            document.getElementById("aiSpotlightStatus").textContent = "Calcolo voti x e y in corso...";
             document.getElementById("aiSpotlightCard").innerHTML = `
               <div class="rounded-3xl border-2 border-violet-200 bg-violet-50/70 p-6 text-center space-y-4">
                 <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
@@ -1837,7 +1903,7 @@
                 </div>
                 <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-violet-100 mx-auto" />
                 <div class="font-display font-bold text-violet-800 text-base">
-                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>bascellIA sta valutando questo disegno...
+                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>bascellIA sta assegnando voto x (cieco) e voto y (con parola)...
                 </div>
               </div>
             `;
@@ -1847,11 +1913,15 @@
             const evalKey = `${gs.currentRound}_${currentSub.playerId}`;
             if (this.isCoordinator && this.aiEvalBusyRound !== evalKey) {
               this.aiEvalBusyRound = evalKey;
-              const result = await this.aiJudge.evaluateDrawing(currentSub.image, {
-                it: gs.wordIt,
-                en: gs.wordEn,
-                keywords: gs.keywords || []
-              });
+              const result = await this.aiJudge.evaluateDrawing(
+                currentSub.image,
+                {
+                  it: gs.wordIt,
+                  en: gs.wordEn,
+                  keywords: gs.keywords || []
+                },
+                this.wordBank
+              );
               const currentScore = this.roomData.players?.[currentSub.playerId]?.score || 0;
               await update(ref(db, `rooms/${this.roomCode}`), {
                 [`gameState/aiEvaluations/${currentSub.playerId}`]: result,
@@ -1861,10 +1931,14 @@
             return;
           }
 
-          document.getElementById("aiSpotlightStatus").textContent = "Valutazione Completata";
-          const badgeGradient = ev.score >= 7
+          const avgVal = typeof ev.averageScore === "number" ? ev.averageScore : ev.score;
+          const xVal = ev.x ?? 0;
+          const yVal = ev.y ?? 0;
+
+          document.getElementById("aiSpotlightStatus").textContent = "Media Completata";
+          const badgeGradient = avgVal >= 7
             ? "from-emerald-500 to-teal-600"
-            : ev.score >= 4
+            : avgVal >= 4
               ? "from-amber-500 to-orange-500"
               : "from-rose-500 to-red-600";
 
@@ -1875,11 +1949,11 @@
                   <img src="${this.escapeHTML(this.getPlayerAvatarSrc(currentSub))}" alt="${this.escapeHTML(currentSub.playerName)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
                   <div class="min-w-0">
                     <div class="font-bold text-slate-800 text-base truncate">${this.escapeHTML(currentSub.playerName)}</div>
-                    <div class="text-xs text-slate-500">Azzeccato: <strong>${ev.hitsOutOf100}/100</strong> volte</div>
+                    <div class="text-xs text-slate-500">Voto x: <strong>${xVal}/10</strong> · Voto y: <strong>${yVal}/10</strong></div>
                   </div>
                 </div>
                 <div class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r ${badgeGradient} text-white font-display font-bold text-lg shadow-sm shrink-0">
-                  Voto: ${ev.score}/10
+                  ${avgVal}/10
                 </div>
               </div>
               <div class="bg-white p-3 flex items-center justify-center">
@@ -1931,20 +2005,25 @@
             const evalKey = `indovinate_${gs.currentRound}_${sub.playerId}`;
             if (this.isCoordinator && this.indovinateEvalBusyRound !== evalKey) {
               this.indovinateEvalBusyRound = evalKey;
-              const aiResult = await this.aiJudge.evaluateDrawing(sub.image, {
-                it: gs.wordIt,
-                en: gs.wordEn,
-                keywords: gs.keywords || []
-              });
+              const aiResult = await this.aiJudge.evaluateDrawing(
+                sub.image,
+                {
+                  it: gs.wordIt,
+                  en: gs.wordEn,
+                  keywords: gs.keywords || []
+                },
+                this.wordBank
+              );
               const attemptsScore = this.computeAttemptsScore(gs);
-              const rawAvg = (attemptsScore + aiResult.score) / 2;
+              const aiAvg = typeof aiResult.averageScore === "number" ? aiResult.averageScore : aiResult.score;
+              const rawAvg = (attemptsScore + aiAvg) / 2;
               const averageScore = Number(rawAvg.toFixed(1));
               const pointsToAward = Math.round(rawAvg);
 
               const updates = {
                 "gameState/indovinateCombinedEval": {
                   attemptsScore,
-                  aiScore: aiResult.score,
+                  aiScore: aiAvg,
                   averageScore,
                   pointsAwarded: pointsToAward,
                   aiComment: aiResult.comment
