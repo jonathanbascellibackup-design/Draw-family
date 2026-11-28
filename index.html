@@ -139,7 +139,7 @@
             Crea il tuo Profilo Artista
           </h2>
           <p class="text-sm text-slate-500 mt-1">
-            Scrivi il tuo nickname e genera la tua immagine profilo con l'AI!
+            Scrivi il tuo nickname e genera la tua immagine profilo seguendo esattamente il tuo prompt!
           </p>
         </div>
 
@@ -169,20 +169,11 @@
               </div>
 
               <div>
-                <div class="flex items-center justify-between gap-2 mb-1">
-                  <label for="inputAvatarPrompt" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Descrizione Immagine Profilo
-                  </label>
-                  <select id="selectAvatarStyle" onchange="app.onStyleChange('home')"
-                    class="text-xs font-bold text-violet-700 bg-violet-50 border border-violet-200 rounded-lg px-2 py-1 outline-none">
-                    <option value="3d pixar cartoon portrait" selected>Stile 3D Pixar</option>
-                    <option value="anime character portrait">Stile Anime</option>
-                    <option value="neon cyberpunk avatar">Stile Neon</option>
-                    <option value="comic book character portrait">Stile Fumetto</option>
-                  </select>
-                </div>
+                <label for="inputAvatarPrompt" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Prompt Immagine Profilo (seguito alla lettera)
+                </label>
                 <div class="flex gap-2">
-                  <input id="inputAvatarPrompt" type="text" maxlength="90" placeholder="Es. hacker con cappuccio e visore..."
+                  <input id="inputAvatarPrompt" type="text" maxlength="140" placeholder="Descrivi esattamente ciò che vuoi nell'immagine..."
                     class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 outline-none text-sm text-slate-700 transition" />
                   <button type="button" data-startup-lock id="btnGenerateHomeAvatar" onclick="app.generateAvatar('home')"
                     class="shrink-0 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-display font-bold text-sm shadow-sm flex items-center gap-1.5 transition">
@@ -406,7 +397,7 @@
                   </div>
                 </div>
                 <div class="flex-1 flex gap-2">
-                  <input id="lobbyAvatarInput" type="text" maxlength="90" placeholder="Es. drago verde con corona..."
+                  <input id="lobbyAvatarInput" type="text" maxlength="140" placeholder="Descrivi esattamente ciò che vuoi..."
                     class="w-full px-3 py-2 rounded-xl bg-white border border-violet-200 text-sm outline-none focus:border-violet-500" />
                   <button type="button" data-startup-lock id="btnGenerateLobbyAvatar" onclick="app.generateAvatar('lobby')"
                     class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shrink-0">
@@ -669,14 +660,14 @@
     ];
 
     const AVATAR_IDEAS = [
-      "hacker con cappuccio e visore luminoso",
-      "gatto astronauta blu con occhiali",
-      "robot rosso simpatico con antenna",
-      "drago verde con corona d'oro",
-      "cane pirata con benda sull'occhio",
-      "alieno viola sorridente nello spazio",
-      "orso chef con cappello bianco",
-      "volpe ninja arancione"
+      "un gatto nero seduto su un libro aperto",
+      "una tazza di caffè fumante su un tavolo di legno",
+      "un razzo bianco su sfondo blu stellato",
+      "una mela rossa con una foglia verde",
+      "un cane marrone con un osso",
+      "un castello con due torri e una bandiera",
+      "una chitarra acustica appoggiata a un muro",
+      "un pinguino sul ghiaccio"
     ];
 
     const BRUSH_COLORS = [
@@ -684,38 +675,6 @@
       "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6",
       "#ec4899", "#78350f", "#94a3b8"
     ];
-
-    function translatePromptToEnglish(rawText) {
-      const text = (rawText || "").toLowerCase();
-      const map = [
-        ["hacker", "hooded hacker with glowing green visor"],
-        ["cappuccio", "wearing a hoodie"],
-        ["visore", "with glowing visor"],
-        ["gatto", "cute cat"],
-        ["cane", "cute dog"],
-        ["drago", "friendly dragon"],
-        ["robot", "friendly robot"],
-        ["astronauta", "space astronaut"],
-        ["pirata", "pirate with eyepatch"],
-        ["alieno", "friendly purple alien"],
-        ["orso", "cute bear"],
-        ["volpe", "cute fox"],
-        ["pinguino", "cute penguin"],
-        ["corona", "golden crown"],
-        ["occhiali", "cool glasses"],
-        ["blu", "blue"],
-        ["rosso", "red"],
-        ["verde", "green"],
-        ["giallo", "yellow"],
-        ["viola", "purple"],
-        ["arancione", "orange"]
-      ];
-      const extras = [];
-      map.forEach(([itKey, enVal]) => {
-        if (text.includes(itKey)) extras.push(enVal);
-      });
-      return extras.length > 0 ? `${extras.join(", ")} (${rawText})` : rawText;
-    }
 
     function compressSrcToAvatar(rawSrc, timeoutMs = 10000) {
       return new Promise((resolve, reject) => {
@@ -785,9 +744,9 @@
       return null;
     }
 
-    async function generateAvatarViaWorker(promptText, styleText) {
-      const translated = translatePromptToEnglish(promptText);
-      const finalPrompt = `${styleText}, ${translated}, centered portrait icon, clean background`;
+    async function generateAvatarViaWorker(promptText) {
+      const cleanPrompt = String(promptText || "").trim();
+      const strictPrompt = `Follow this exact prompt strictly and literally without adding unrelated objects, extra characters, or unrequested themes: ${cleanPrompt}`;
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 14000);
@@ -796,7 +755,7 @@
         const res = await fetch(WORKER_AVATAR_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: finalPrompt }),
+          body: JSON.stringify({ prompt: strictPrompt }),
           signal: controller.signal
         });
         clearTimeout(timer);
@@ -835,42 +794,27 @@
       } catch (err) {
         clearTimeout(timer);
         console.warn("Uso avatar locale per profilo:", err);
-        return renderCanvasAvatarFallback(promptText, styleText);
+        return renderCanvasAvatarFallback(cleanPrompt);
       }
     }
 
-    function renderCanvasAvatarFallback(promptText, styleText = "") {
+    function renderCanvasAvatarFallback(promptText) {
       const p = (promptText || "artista").toLowerCase();
-      const s = (styleText || "").toLowerCase();
       let hash = 0;
       for (let i = 0; i < p.length; i++) hash = ((hash << 5) - hash) + p.charCodeAt(i);
       const abs = Math.abs(hash);
 
-      const isHacker = p.includes("hacker") || p.includes("cappuccio") || p.includes("visore");
-      const isNeon = s.includes("neon") || isHacker;
-
-      let bgStart = "#ede9fe";
-      let bgEnd = "#c4b5fd";
-      let mainColor = "#7c3aed";
-
-      if (isHacker) {
-        bgStart = "#0f172a";
-        bgEnd = "#022c22";
-        mainColor = "#1e293b";
-      } else if (p.includes("ross")) {
-        bgStart = "#fee2e2"; bgEnd = "#fca5a5"; mainColor = "#dc2626";
-      } else if (p.includes("blu")) {
-        bgStart = "#dbeafe"; bgEnd = "#93c5fd"; mainColor = "#2563eb";
-      } else if (p.includes("verd")) {
-        bgStart = "#dcfce7"; bgEnd = "#86efac"; mainColor = "#16a34a";
-      } else {
-        const palettes = [
-          ["#ede9fe", "#c4b5fd", "#7c3aed"],
-          ["#ffedd5", "#fdba74", "#ea580c"],
-          ["#fce7f3", "#f9a8d4", "#db2777"]
-        ];
-        [bgStart, bgEnd, mainColor] = palettes[abs % palettes.length];
-      }
+      const palettes = [
+        ["#ede9fe", "#c4b5fd", "#7c3aed"],
+        ["#ffedd5", "#fdba74", "#ea580c"],
+        ["#fce7f3", "#f9a8d4", "#db2777"],
+        ["#dcfce7", "#86efac", "#16a34a"]
+      ];
+      let [bgStart, bgEnd, mainColor] = palettes[abs % palettes.length];
+      if (p.includes("ross")) { bgStart = "#fee2e2"; bgEnd = "#fca5a5"; mainColor = "#dc2626"; }
+      else if (p.includes("blu")) { bgStart = "#dbeafe"; bgEnd = "#93c5fd"; mainColor = "#2563eb"; }
+      else if (p.includes("verd")) { bgStart = "#dcfce7"; bgEnd = "#86efac"; mainColor = "#16a34a"; }
+      else if (p.includes("nero")) { bgStart = "#e2e8f0"; bgEnd = "#cbd5e1"; mainColor = "#0f172a"; }
 
       const canvas = document.createElement("canvas");
       canvas.width = 128;
@@ -883,60 +827,25 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 128, 128);
 
-      if (isNeon) {
-        ctx.strokeStyle = "rgba(34, 197, 94, 0.22)";
-        ctx.lineWidth = 1;
-        for (let i = 16; i < 128; i += 18) {
-          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
-        }
-      }
-
       ctx.fillStyle = mainColor;
       ctx.beginPath();
-      ctx.arc(64, 126, 40, Math.PI, 0);
+      ctx.arc(64, 64, 34, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = mainColor;
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
       ctx.beginPath();
-      if (isHacker) {
-        ctx.moveTo(24, 92);
-        ctx.quadraticCurveTo(22, 22, 64, 20);
-        ctx.quadraticCurveTo(106, 22, 104, 92);
-        ctx.closePath();
-      } else if (p.includes("robot")) {
-        ctx.roundRect(28, 28, 72, 66, 16);
-      } else {
-        ctx.arc(64, 62, 34, 0, Math.PI * 2);
-      }
+      ctx.arc(64, 68, 22, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = isHacker ? "#090d16" : "rgba(255,255,255,0.92)";
-      ctx.beginPath();
-      if (isHacker) {
-        ctx.roundRect(34, 38, 60, 48, 14);
-      } else {
-        ctx.ellipse(64, 68, 26, 22, 0, 0, Math.PI * 2);
-      }
-      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(54, 62, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(74, 62, 4, 0, Math.PI * 2); ctx.fill();
 
-      if (isHacker) {
-        ctx.fillStyle = "#22c55e";
-        ctx.fillRect(38, 54, 52, 10);
-        ctx.fillStyle = "#052e16";
-        ctx.fillRect(44, 57, 14, 4);
-        ctx.fillRect(70, 57, 14, 4);
-      } else {
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath(); ctx.arc(51, 58, 4.5, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(77, 58, 4.5, 0, Math.PI * 2); ctx.fill();
-      }
-
-      ctx.strokeStyle = isHacker ? "#22c55e" : "#0f172a";
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.6;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(64, 72, 9, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(64, 72, 8, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
 
       return canvas.toDataURL("image/jpeg", 0.8);
@@ -1105,7 +1014,6 @@
         this.playerId = this.getOrCreatePlayerId();
         this.nickname = "";
         this.avatarPrompt = AVATAR_IDEAS[0];
-        this.avatarStyle = "3d pixar cartoon portrait";
         this.avatarDataUrl = "";
         this.roomCode = null;
         this.isCoordinator = false;
@@ -1151,7 +1059,7 @@
 
       async initUI() {
         document.getElementById("inputAvatarPrompt").value = this.avatarPrompt;
-        this.avatarDataUrl = renderCanvasAvatarFallback(this.avatarPrompt, this.avatarStyle);
+        this.avatarDataUrl = renderCanvasAvatarFallback(this.avatarPrompt);
         document.getElementById("homeAvatarImg").src = this.avatarDataUrl;
 
         const palette = document.getElementById("colorPalette");
@@ -1206,26 +1114,20 @@
         }
       }
 
-      onStyleChange(context = "home") {
-        this.avatarStyle = document.getElementById("selectAvatarStyle")?.value || "3d pixar cartoon portrait";
-        this.generateAvatar(context, true);
-      }
-
       async generateAvatar(context = "home", silent = false) {
         const isHome = context === "home";
         const inputEl = document.getElementById(isHome ? "inputAvatarPrompt" : "lobbyAvatarInput");
         const spinnerEl = document.getElementById(isHome ? "homeAvatarSpinner" : "lobbyAvatarSpinner");
         const btnEl = document.getElementById(isHome ? "btnGenerateHomeAvatar" : "btnGenerateLobbyAvatar");
 
-        const promptText = inputEl.value.trim() || "hacker con cappuccio";
+        const promptText = inputEl.value.trim() || AVATAR_IDEAS[0];
         this.avatarPrompt = promptText;
-        this.avatarStyle = document.getElementById("selectAvatarStyle")?.value || this.avatarStyle;
 
         spinnerEl.classList.remove("hidden");
         if (btnEl) btnEl.disabled = true;
 
         try {
-          const generatedDataUrl = await generateAvatarViaWorker(promptText, this.avatarStyle);
+          const generatedDataUrl = await generateAvatarViaWorker(promptText);
           this.avatarDataUrl = generatedDataUrl;
 
           document.getElementById("homeAvatarImg").src = generatedDataUrl;
@@ -1258,7 +1160,7 @@
         if (playerObj?.avatarDataUrl && playerObj.avatarDataUrl.startsWith("data:image")) {
           return playerObj.avatarDataUrl;
         }
-        return renderCanvasAvatarFallback(playerObj?.avatarPrompt || "artista", this.avatarStyle);
+        return renderCanvasAvatarFallback(playerObj?.avatarPrompt || "artista");
       }
 
       toggleJoinBox() {
@@ -1281,9 +1183,9 @@
           return false;
         }
         this.nickname = nick;
-        this.avatarPrompt = document.getElementById("inputAvatarPrompt").value.trim() || "artista";
+        this.avatarPrompt = document.getElementById("inputAvatarPrompt").value.trim() || AVATAR_IDEAS[0];
         if (!this.avatarDataUrl) {
-          this.avatarDataUrl = renderCanvasAvatarFallback(this.avatarPrompt, this.avatarStyle);
+          this.avatarDataUrl = renderCanvasAvatarFallback(this.avatarPrompt);
         }
         return true;
       }
