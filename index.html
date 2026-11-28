@@ -139,7 +139,7 @@
             Crea il tuo Profilo Artista
           </h2>
           <p class="text-sm text-slate-500 mt-1">
-            Scrivi il tuo nickname e scegli la tua immagine profilo /</code>!
+            Scrivi il tuo nickname e scegli la tua immagine dalla cartella <code class="text-violet-700 font-semibold">immages/</code>!
           </p>
         </div>
 
@@ -160,7 +160,7 @@
                 <label for="inputNickname" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
                   Il tuo Nickname
                 </label>
-                <input id="inputNickname" type="text" maxlength="18" placeholder="Es. Winner, Jonathan, Zio A."
+                <input id="inputNickname" type="text" maxlength="18" placeholder="Es. Winner, Sofia, Nonno..."
                   class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 outline-none font-semibold text-slate-800 transition" />
               </div>
 
@@ -298,7 +298,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">Indovinate</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    Uno disegna in tempo reale e gli altri indovinano la parola in chat (+10 pt al primo!).
+                    Uno disegna, gli altri indovinano e l'AI dà un voto: media tra tentativi e AI!
                   </p>
                 </button>
 
@@ -585,7 +585,7 @@
   </main>
 
   <!-- ======================================================================= -->
-  <!-- JAVASCRIPT: FIREBASE REALTIME DB + immages/ GALLERY + COMPACT AI     -->
+  <!-- JAVASCRIPT: FIREBASE REALTIME DB + parole.json + immages/ + AI       -->
   <!-- ======================================================================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
@@ -602,6 +602,7 @@
     } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-database.js";
 
     const IMAGES_FOLDER = "immages";
+    const WORDS_JSON_FILE = "parole.json";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDBhW0PTKz2BepkK4a0EqHuye9k8Gei2Dc",
@@ -616,43 +617,59 @@
     const firebaseApp = initializeApp(firebaseConfig);
     const db = getDatabase(firebaseApp);
 
-    const WORD_BANK = [
+    const FALLBACK_WORD_BANK = [
       { it: "Gatto", en: "cat", keywords: ["cat", "tabby", "kitten", "feline"] },
       { it: "Cane", en: "dog", keywords: ["dog", "puppy", "hound", "terrier"] },
       { it: "Casa", en: "house", keywords: ["house", "cottage", "home", "cabin"] },
       { it: "Albero", en: "tree", keywords: ["tree", "oak", "pine", "foliage"] },
       { it: "Pizza", en: "pizza", keywords: ["pizza", "pie", "cheese"] },
       { it: "Automobile", en: "car", keywords: ["car", "sports car", "cab", "vehicle"] },
-      { it: "Bicicletta", en: "bicycle", keywords: ["bicycle", "bike", "mountain bike"] },
       { it: "Sole", en: "sun", keywords: ["sun", "sunflower", "light"] },
-      { it: "Gelato", en: "ice cream", keywords: ["ice cream", "cone", "gelato"] },
       { it: "Pesce", en: "fish", keywords: ["fish", "goldfish", "shark"] },
-      { it: "Razzo spaziale", en: "rocket", keywords: ["rocket", "missile", "space"] },
-      { it: "Castello", en: "castle", keywords: ["castle", "palace", "tower"] },
-      { it: "Elefante", en: "elephant", keywords: ["elephant", "tusker"] },
       { it: "Chitarra", en: "guitar", keywords: ["guitar", "acoustic guitar", "electric guitar"] },
-      { it: "Orologio", en: "clock", keywords: ["clock", "analog clock", "watch"] },
-      { it: "Farfalla", en: "butterfly", keywords: ["butterfly", "moth"] },
-      { it: "Barca a vela", en: "sailboat", keywords: ["sailboat", "boat", "ship"] },
-      { it: "Robot", en: "robot", keywords: ["robot", "android", "machine"] },
-      { it: "Dinosauro", en: "dinosaur", keywords: ["dinosaur", "triceratops", "raptor"] },
-      { it: "Mela", en: "apple", keywords: ["apple", "fruit"] },
-      { it: "Occhiali", en: "eyeglasses", keywords: ["sunglasses", "glasses", "spectacles"] },
-      { it: "Ombrello", en: "umbrella", keywords: ["umbrella", "parasol"] },
-      { it: "Corona", en: "crown", keywords: ["crown", "tiara"] },
-      { it: "Pupazzo di neve", en: "snowman", keywords: ["snowman", "snow"] },
-      { it: "Tartaruga", en: "turtle", keywords: ["turtle", "tortoise"] },
-      { it: "Treno", en: "train", keywords: ["train", "locomotive", "railway"] },
-      { it: "Fiore", en: "flower", keywords: ["flower", "daisy", "rose", "blossom"] },
-      { it: "Pallone da calcio", en: "soccer ball", keywords: ["soccer ball", "football", "ball"] },
-      { it: "Banana", en: "banana", keywords: ["banana"] },
-      { it: "Fantasma", en: "ghost", keywords: ["ghost", "spirit"] },
-      { it: "Aereo", en: "airplane", keywords: ["airplane", "aeroplane", "jet"] },
-      { it: "Pinguino", en: "penguin", keywords: ["penguin"] },
-      { it: "Torta di compleanno", en: "birthday cake", keywords: ["cake", "candle", "bakery"] },
-      { it: "Ragno", en: "spider", keywords: ["spider", "arachnid"] },
-      { it: "Drago", en: "dragon", keywords: ["dragon", "lizard"] }
+      { it: "Robot", en: "robot", keywords: ["robot", "android", "machine"] }
     ];
+
+    function normalizeWordEntry(entry) {
+      if (typeof entry === "string") {
+        const it = entry.trim();
+        if (!it) return null;
+        return { it, en: it.toLowerCase(), keywords: [it.toLowerCase()] };
+      }
+      if (entry && typeof entry === "object") {
+        const it = String(entry.it || entry.parola || entry.word || "").trim();
+        if (!it) return null;
+        const en = String(entry.en || it).trim().toLowerCase();
+        const keywords = Array.isArray(entry.keywords) && entry.keywords.length > 0
+          ? entry.keywords.map(k => String(k).trim().toLowerCase()).filter(Boolean)
+          : [en];
+        return { it, en, keywords };
+      }
+      return null;
+    }
+
+    async function loadWordsFromJson(filename = WORDS_JSON_FILE) {
+      try {
+        const res = await fetch(filename, { cache: "no-store" });
+        if (!res.ok) {
+          console.warn(`Impossibile leggere ${filename} (HTTP ${res.status}), uso elenco di backup.`);
+          return FALLBACK_WORD_BANK;
+        }
+        const data = await res.json();
+        const rawList = Array.isArray(data)
+          ? data
+          : (Array.isArray(data?.parole) ? data.parole : (Array.isArray(data?.words) ? data.words : []));
+        const parsed = rawList.map(normalizeWordEntry).filter(Boolean);
+        if (parsed.length > 0) {
+          return parsed;
+        }
+        console.warn(`${filename} non contiene parole valide, uso elenco di backup.`);
+        return FALLBACK_WORD_BANK;
+      } catch (err) {
+        console.warn(`Errore caricamento ${filename}, uso elenco di backup:`, err);
+        return FALLBACK_WORD_BANK;
+      }
+    }
 
     const BRUSH_COLORS = [
       "#1e293b", "#ef4444", "#f97316", "#eab308",
@@ -710,7 +727,6 @@
         }
       };
 
-      // 1. Read immages/manifest.json if present (supports any custom filename)
       try {
         const res = await fetch(`${folder}/manifest.json`, { cache: "no-store" });
         if (res.ok) {
@@ -722,13 +738,11 @@
         }
       } catch (_) {}
 
-      // 2. If server/proxy exposes directory listing links, read filenames automatically
       const listedFiles = await tryParseFolderListing(folder);
       for (const fname of listedFiles) {
         await addCandidate(fname);
       }
 
-      // 3. Fallback probe for numbered & common filenames
       const extensions = ["png", "jpg", "jpeg", "webp", "gif", "svg"];
       const probeList = [];
       for (let i = 1; i <= 30; i++) {
@@ -750,7 +764,7 @@
       return found;
     }
 
-    // COMPACT VISION AI (< 1 GB RAM) WITHOUT "SCHIZZO VELOCE" PENALTY
+    // COMPACT VISION AI (< 1 GB RAM) KNOWING THE EXACT TARGET WORD
     class CompactMobileVisionJudge {
       constructor() {
         this.classifier = null;
@@ -844,13 +858,19 @@
       }
 
       async evaluateDrawing(dataUrl, targetWordObj) {
+        const safeTarget = {
+          it: targetWordObj?.it || "soggetto",
+          en: targetWordObj?.en || targetWordObj?.it || "object",
+          keywords: Array.isArray(targetWordObj?.keywords) ? targetWordObj.keywords : []
+        };
+
         if (!dataUrl || dataUrl.length < 2200) {
           const score = 1;
           const hitsOutOf100 = 5;
           return {
             score,
             hitsOutOf100,
-            comment: `Su 100 tentativi lo indovinerei solo ${hitsOutOf100} volte: ci sono pochissimi tratti per "${targetWordObj.it}".`
+            comment: `Sapendo che il soggetto era "${safeTarget.it}", su 100 tentativi lo indovinerei solo ${hitsOutOf100} volte: ci sono pochissimi tratti.`
           };
         }
 
@@ -867,8 +887,8 @@
 
             const targetMatch = preds.find(p => {
               const l = (p.label || "").toLowerCase();
-              return l.includes(targetWordObj.en.toLowerCase()) ||
-                (targetWordObj.keywords || []).some(k => l.includes(k.toLowerCase()));
+              return l.includes(safeTarget.en.toLowerCase()) ||
+                safeTarget.keywords.some(k => l.includes(k.toLowerCase()));
             });
 
             if (targetMatch) {
@@ -891,18 +911,18 @@
         return {
           score,
           hitsOutOf100,
-          comment: this.buildComment(score, hitsOutOf100, targetWordObj.it, detectedLabel)
+          comment: this.buildComment(score, hitsOutOf100, safeTarget.it, detectedLabel)
         };
       }
 
       buildComment(score, hitsOutOf100, targetIt, detectedLabel) {
         if (score >= 8) {
-          return `Su 100 tentativi lo indovinerei ${hitsOutOf100} volte! Si riconosce molto bene "${targetIt}".`;
+          return `Sapendo che il disegno rappresenta "${targetIt}", su 100 tentativi lo indovinerei ${hitsOutOf100} volte: è molto chiaro e fedele!`;
         } else if (score >= 5) {
-          const extra = detectedLabel ? ` (ho notato anche elementi vicini a "${detectedLabel}")` : "";
-          return `Su 100 volte lo indovinerei ${hitsOutOf100} volte: il soggetto "${targetIt}" è ben impostato${extra}.`;
+          const extra = detectedLabel ? ` (tratti vicini a "${detectedLabel}")` : "";
+          return `Sapendo che il soggetto era "${targetIt}", su 100 volte lo indovinerei ${hitsOutOf100} volte: la forma è ben impostata${extra}.`;
         } else {
-          return `Su 100 tentativi lo indovinerei ${hitsOutOf100} volte: prova ad aggiungere qualche dettaglio in più per rendere "${targetIt}" ancora più chiaro.`;
+          return `Sapendo che il soggetto era "${targetIt}", su 100 tentativi lo indovinerei ${hitsOutOf100} volte: qualche dettaglio in più aiuterebbe a riconoscerlo meglio.`;
         }
       }
     }
@@ -912,6 +932,7 @@
       constructor() {
         this.playerId = this.getOrCreatePlayerId();
         this.nickname = "";
+        this.wordBank = FALLBACK_WORD_BANK;
         this.availableImages = [];
         this.selectedAvatarPath = "";
         this.selectedAvatarLabel = "";
@@ -937,6 +958,7 @@
         this.timerInterval = null;
         this.hasSubmittedCurrentRound = false;
         this.aiEvalBusyRound = null;
+        this.indovinateEvalBusyRound = null;
         this.aiJudge = new CompactMobileVisionJudge();
 
         this.initUI();
@@ -972,10 +994,12 @@
         window.addEventListener("resize", () => this.resizeCanvasPreservingContent());
 
         this.setStartupButtonsLocked(true);
-        const [, imagesFound] = await Promise.all([
+        const [, imagesFound, loadedWords] = await Promise.all([
           this.aiJudge.preloadAtStartup(),
-          discoverImagesInFolder(IMAGES_FOLDER)
+          discoverImagesInFolder(IMAGES_FOLDER),
+          loadWordsFromJson(WORDS_JSON_FILE)
         ]);
+        this.wordBank = loadedWords;
         this.setStartupButtonsLocked(false);
 
         const modal = document.getElementById("startupPreloadModal");
@@ -1391,8 +1415,9 @@
       }
 
       pickRandomWord(usedWords = []) {
-        const available = WORD_BANK.filter(w => !usedWords.includes(w.it));
-        const pool = available.length > 0 ? available : WORD_BANK;
+        const bank = Array.isArray(this.wordBank) && this.wordBank.length > 0 ? this.wordBank : FALLBACK_WORD_BANK;
+        const available = bank.filter(w => !usedWords.includes(w.it));
+        const pool = available.length > 0 ? available : bank;
         return pool[Math.floor(Math.random() * pool.length)];
       }
 
@@ -1443,7 +1468,9 @@
             aiEvaluations: null,
             aiSpotlightIndex: 0,
             winnerPlayerId: null,
-            winnerName: null
+            winnerName: null,
+            wrongGuessesCount: 0,
+            indovinateCombinedEval: null
           }
         });
       }
@@ -1455,6 +1482,7 @@
 
         this.hasSubmittedCurrentRound = false;
         this.aiEvalBusyRound = null;
+        this.indovinateEvalBusyRound = null;
         this.strokesHistory = [];
         this.currentStrokePoints = [];
         this.renderedRemoteStrokeIds.clear();
@@ -1467,7 +1495,7 @@
 
         const modeLabels = {
           bascellIA: "Modalità: bascellIA",
-          indovinate: "Modalità: Indovinate (Live)",
+          indovinate: "Modalità: Indovinate + AI",
           giudici: "Modalità: Giocatori Giudici"
         };
         document.getElementById("hudModeLabel").textContent = modeLabels[mode] || mode;
@@ -1488,7 +1516,7 @@
           guessBox.classList.remove("hidden");
           document.getElementById("guessChatFeed").innerHTML = `
             <div class="text-xs text-slate-400 italic text-center py-1">
-              Indovina la parola segreta per guadagnare subito 10 punti!
+              Indovina la parola segreta! A fine manche l'AI valuterà il disegno e farà la media con i tentativi.
             </div>
           `;
 
@@ -1668,7 +1696,7 @@
             const row = document.createElement("div");
             if (g.isCorrect) {
               row.className = "px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 font-bold flex items-center gap-2";
-              row.innerHTML = `<i class="fa-solid fa-star text-amber-500"></i> <span>${this.escapeHTML(g.playerName)} HA INDOVINATO! (+10 pt)</span>`;
+              row.innerHTML = `<i class="fa-solid fa-star text-amber-500"></i> <span>${this.escapeHTML(g.playerName)} HA INDOVINATO!</span>`;
             } else {
               row.className = "px-2.5 py-1 rounded-lg bg-white text-slate-700";
               row.innerHTML = `<strong class="text-violet-700">${this.escapeHTML(g.playerName)}:</strong> <span>${this.escapeHTML(g.text)}</span>`;
@@ -1715,6 +1743,7 @@
 
         const isCorrect = this.normalizeWord(rawText) === this.normalizeWord(gs.wordIt);
         const roundNum = gs.currentRound;
+        const currentWrongCount = gs.wrongGuessesCount || 0;
 
         const guessListRef = ref(db, `rooms/${this.roomCode}/liveGuesses/r_${roundNum}`);
         await push(guessListRef, {
@@ -1726,17 +1755,23 @@
         });
 
         if (isCorrect) {
-          const guesserScore = (this.roomData.players?.[this.playerId]?.score || 0) + 10;
-          const drawerId = gs.activeDrawerId;
-          const drawerScore = (this.roomData.players?.[drawerId]?.score || 0) + 5;
-
-          await update(ref(db, `rooms/${this.roomCode}`), {
-            [`players/${this.playerId}/score`]: guesserScore,
-            [`players/${drawerId}/score`]: drawerScore,
-            "gameState/winnerPlayerId": this.playerId,
-            "gameState/winnerName": this.nickname
+          await update(ref(db, `rooms/${this.roomCode}/gameState`), {
+            winnerPlayerId: this.playerId,
+            winnerName: this.nickname
+          });
+        } else {
+          await update(ref(db, `rooms/${this.roomCode}/gameState`), {
+            wrongGuessesCount: currentWrongCount + 1
           });
         }
+      }
+
+      computeAttemptsScore(gs) {
+        const wrongCount = gs.wrongGuessesCount || 0;
+        if (gs.winnerPlayerId) {
+          return Math.max(6, 10 - Math.floor(wrongCount / 3));
+        }
+        return Math.max(1, 3 - Math.min(2, Math.floor(wrongCount / 4)));
       }
 
       async renderResultsScreen() {
@@ -1889,25 +1924,81 @@
         }
 
         if (mode === "indovinate") {
-          document.getElementById("resultsSubtitleBadge").textContent = "Risultato Indovinate";
-          document.getElementById("resultsMainTitle").textContent = gs.winnerName
-            ? `🎉 ${gs.winnerName} ha indovinato (+10 pt)!`
-            : "Tempo scaduto! Nessuno ha indovinato";
+          const sub = submissions[0];
+          const combined = gs.indovinateCombinedEval;
 
-          gallery.innerHTML = submissions.map(sub => `
-            <div class="sm:col-span-2 max-w-lg mx-auto w-full rounded-2xl border-2 border-amber-200 bg-white overflow-hidden shadow-sm">
-              <div class="p-3 bg-amber-50 flex items-center justify-between border-b border-amber-100">
-                <div class="flex items-center gap-2">
-                  <img src="${this.escapeHTML(this.getPlayerAvatarSrc(sub))}" alt="${this.escapeHTML(sub.playerName)}" class="w-8 h-8 rounded-lg object-cover border border-amber-200" />
-                  <span class="font-bold text-slate-800 text-sm">Artista: ${this.escapeHTML(sub.playerName)}</span>
+          if (sub && !combined) {
+            const evalKey = `indovinate_${gs.currentRound}_${sub.playerId}`;
+            if (this.isCoordinator && this.indovinateEvalBusyRound !== evalKey) {
+              this.indovinateEvalBusyRound = evalKey;
+              const aiResult = await this.aiJudge.evaluateDrawing(sub.image, {
+                it: gs.wordIt,
+                en: gs.wordEn,
+                keywords: gs.keywords || []
+              });
+              const attemptsScore = this.computeAttemptsScore(gs);
+              const rawAvg = (attemptsScore + aiResult.score) / 2;
+              const averageScore = Number(rawAvg.toFixed(1));
+              const pointsToAward = Math.round(rawAvg);
+
+              const updates = {
+                "gameState/indovinateCombinedEval": {
+                  attemptsScore,
+                  aiScore: aiResult.score,
+                  averageScore,
+                  pointsAwarded: pointsToAward,
+                  aiComment: aiResult.comment
+                }
+              };
+
+              const drawerId = gs.activeDrawerId;
+              const drawerScore = this.roomData.players?.[drawerId]?.score || 0;
+              updates[`players/${drawerId}/score`] = drawerScore + pointsToAward;
+
+              if (gs.winnerPlayerId) {
+                const guesserId = gs.winnerPlayerId;
+                const guesserScore = this.roomData.players?.[guesserId]?.score || 0;
+                updates[`players/${guesserId}/score`] = guesserScore + (guesserId === drawerId ? 0 : pointsToAward);
+              }
+
+              await update(ref(db, `rooms/${this.roomCode}`), updates);
+              return;
+            }
+          }
+
+          document.getElementById("resultsSubtitleBadge").textContent = "Media Tentativi + AI";
+          document.getElementById("resultsMainTitle").textContent = gs.winnerName
+            ? `🎉 ${gs.winnerName} ha indovinato! Voto medio: ${combined ? combined.averageScore : "..."}/10`
+            : `Tempo scaduto! Voto medio: ${combined ? combined.averageScore : "..."}/10`;
+
+          gallery.innerHTML = submissions.map(sub => {
+            const avgDisplay = combined ? `${combined.averageScore}/10` : "Calcolo...";
+            const breakdownText = combined
+              ? `Tentativi: <strong>${combined.attemptsScore}/10</strong> · AI: <strong>${combined.aiScore}/10</strong> · Media: <strong>${combined.averageScore}/10</strong>`
+              : "Analisi del disegno con parola nota in corso...";
+            const commentText = combined?.aiComment || "";
+
+            return `
+              <div class="sm:col-span-2 max-w-lg mx-auto w-full rounded-2xl border-2 border-amber-200 bg-white overflow-hidden shadow-sm">
+                <div class="p-3 bg-amber-50 flex items-center justify-between border-b border-amber-100 gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <img src="${this.escapeHTML(this.getPlayerAvatarSrc(sub))}" alt="${this.escapeHTML(sub.playerName)}" class="w-8 h-8 rounded-lg object-cover border border-amber-200 shrink-0" />
+                    <span class="font-bold text-slate-800 text-sm truncate">Artista: ${this.escapeHTML(sub.playerName)}</span>
+                  </div>
+                  <span class="px-3 py-1 rounded-xl bg-violet-600 text-white font-display font-bold text-sm shrink-0">
+                    Voto Medio: ${avgDisplay}
+                  </span>
                 </div>
-                <span class="text-xs font-bold text-amber-800">${gs.winnerName ? "+5 pt Artista" : "0 pt"}</span>
+                <div class="p-3 bg-white">
+                  <img src="${sub.image}" alt="Disegno" class="w-full h-56 object-contain rounded-xl border border-slate-100" />
+                </div>
+                <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 text-xs text-slate-700 space-y-1">
+                  <div>${breakdownText}</div>
+                  ${commentText ? `<div class="text-violet-900 font-medium"><i class="fa-solid fa-robot text-violet-600 mr-1"></i>"${this.escapeHTML(commentText)}"</div>` : ""}
+                </div>
               </div>
-              <div class="p-3 bg-white">
-                <img src="${sub.image}" alt="Disegno" class="w-full h-56 object-contain rounded-xl border border-slate-100" />
-              </div>
-            </div>
-          `).join("");
+            `;
+          }).join("");
         } else if (mode === "giudici") {
           document.getElementById("resultsSubtitleBadge").textContent = "Giuria Familiare";
           document.getElementById("resultsMainTitle").textContent = "Vota i disegni degli altri da 1 a 10!";
@@ -2036,7 +2127,9 @@
               aiEvaluations: null,
               aiSpotlightIndex: 0,
               winnerPlayerId: null,
-              winnerName: null
+              winnerName: null,
+              wrongGuessesCount: 0,
+              indovinateCombinedEval: null
             }
           });
         }
