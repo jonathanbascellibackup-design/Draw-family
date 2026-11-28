@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drow Family - Edizione Natalizia con AI Locale (CLIP)</title>
+  <title>Drow Family - Edizione Natalizia (MobileCLIP Locale)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,40 +95,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- STARTUP PRELOAD MODAL -->
-  <div id="startupPreloadModal" class="fixed inset-0 z-40 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white rounded-3xl p-6 sm:p-7 card-shadow border-2 border-red-100 text-center space-y-4">
-      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-red-600 via-rose-500 to-amber-400 text-white flex items-center justify-center text-3xl mx-auto shadow-lg">
-        <i id="preloadIcon" class="fa-solid fa-gifts fa-beat-fade"></i>
-      </div>
-      <div>
-        <span class="inline-block px-3 py-1 rounded-full bg-red-100 text-red-700 text-[11px] font-bold uppercase tracking-wider mb-1.5">
-          Speciale Natale · Modello Locale CLIP Zero-Shot
-        </span>
-        <h2 class="font-display text-2xl font-bold text-slate-800">
-          Caricamento Modello Locale...
-        </h2>
-        <p id="preloadStatusDetail" class="text-sm text-slate-500 mt-1">
-          Scaricamento in cache locale del modello CLIP per confrontare i disegni con la lista JSON...
-        </p>
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
-          <div id="preloadProgressBar" class="h-full bg-gradient-to-r from-red-600 via-amber-400 to-emerald-600 transition-all duration-300" style="width: 12%"></div>
-        </div>
-        <div class="flex justify-between text-xs font-semibold text-slate-500">
-          <span id="preloadStageLabel">Inizializzazione</span>
-          <span id="preloadPercentLabel">12%</span>
-        </div>
-      </div>
-
-      <p class="text-[11px] text-slate-400">
-        Gira in locale nel browser senza limiti di token giornalieri. Restano bloccati i pulsanti finché il modello non è pronto.
-      </p>
-    </div>
-  </div>
-
   <!-- TOP HEADER BAR -->
   <header class="relative z-10 w-full max-w-5xl mx-auto px-4 pt-3 pb-1 flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 cursor-pointer" onclick="app.confirmLeaveHome()">
@@ -139,14 +105,14 @@
         <h1 class="font-display text-xl sm:text-2xl font-bold bg-gradient-to-r from-red-700 via-rose-600 to-emerald-700 bg-clip-text text-transparent leading-none">
           Drow Family · Natale
         </h1>
-        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con AI Locale</span>
+        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con MobileCLIP</span>
       </div>
     </div>
 
     <div class="flex items-center gap-2">
       <div id="aiStatusBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-red-200 text-xs font-semibold text-slate-700 shadow-sm">
         <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
-        <span id="aiStatusText">CLIP: Caricamento...</span>
+        <span id="aiStatusText">MobileCLIP: Caricamento...</span>
       </div>
     </div>
   </header>
@@ -177,7 +143,7 @@
               <div class="w-28 h-28 rounded-3xl bg-white shadow-md border-2 border-red-300 overflow-hidden flex items-center justify-center relative animate-float">
                 <img id="homeAvatarImg" src="" alt="Avatar Profilo" class="w-full h-full object-cover" />
               </div>
-              <button type="button" data-startup-lock onclick="app.randomizeAvatarSelection()" title="Scegli a caso"
+              <button type="button" onclick="app.randomizeAvatarSelection()" title="Scegli a caso"
                 class="absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-md flex items-center justify-center transition">
                 <i class="fa-solid fa-dice text-sm"></i>
               </button>
@@ -219,13 +185,13 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <button type="button" data-startup-lock id="btnCreateRoom" onclick="app.createRoom()"
+          <button type="button" id="btnCreateRoom" onclick="app.createRoom()"
             class="btn-3d w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-display font-bold text-lg flex items-center justify-center gap-2.5">
             <i class="fa-solid fa-plus-circle text-xl"></i>
             <span>Nuova Partita</span>
           </button>
 
-          <button type="button" data-startup-lock id="btnToggleJoin" onclick="app.toggleJoinBox()"
+          <button type="button" id="btnToggleJoin" onclick="app.toggleJoinBox()"
             class="btn-3d w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-display font-bold text-lg flex items-center justify-center gap-2.5">
             <i class="fa-solid fa-right-to-bracket text-xl"></i>
             <span>Connettiti con il codice</span>
@@ -239,7 +205,7 @@
           <div class="flex flex-col sm:flex-row gap-2.5">
             <input id="inputRoomCode" type="text" maxlength="6" placeholder="ES. A7K9P"
               class="w-full px-4 py-3 rounded-xl bg-slate-50 border-2 border-emerald-300 focus:border-emerald-600 outline-none font-display font-bold text-center text-xl tracking-widest uppercase text-slate-800" />
-            <button type="button" data-startup-lock id="btnJoinRoom" onclick="app.joinRoom()"
+            <button type="button" id="btnJoinRoom" onclick="app.joinRoom()"
               class="btn-3d shrink-0 px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-display font-bold text-lg">
               Entra!
             </button>
@@ -315,7 +281,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">bascellIA</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    CLIP zero-shot locale prova 10 volte sulla lista JSON e poi commenta il voto!
+                    MobileCLIP locale prova 10 volte sulla lista JSON e poi commenta il voto!
                   </p>
                 </button>
 
@@ -326,7 +292,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">Indovinate</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    Uno disegna, gli altri indovinano e CLIP locale dà un voto: media tra tentativi e AI!
+                    Uno disegna, gli altri indovinano e MobileCLIP dà un voto: media tra tentativi e AI!
                   </p>
                 </button>
 
@@ -376,7 +342,7 @@
 
             <div id="bascelliaInfoBox" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
               <div class="text-xs text-emerald-950">
-                <strong class="font-bold block">Modello Locale CLIP Zero-Shot (zero limiti token):</strong>
+                <strong class="font-bold block">MobileCLIP S0 Locale (zero limiti token):</strong>
                 Chiede "che è?" confrontando l'immagine con la lista JSON, conta i tentativi azzeccati su 10 e poi commenta il voto.
               </div>
               <span class="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-200 text-emerald-900 text-xs font-bold">
@@ -384,7 +350,7 @@
               </span>
             </div>
 
-            <button type="button" data-startup-lock id="btnStartGame" onclick="app.startGame()"
+            <button type="button" id="btnStartGame" onclick="app.startGame()"
               class="btn-3d w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-red-600 hover:from-emerald-700 hover:to-red-700 text-white font-display font-bold text-xl tracking-wide flex items-center justify-center gap-3">
               <i class="fa-solid fa-play"></i>
               <span>START PARTITA DI NATALE!</span>
@@ -558,7 +524,7 @@
         <div id="aiSpotlightStage" class="hidden max-w-xl mx-auto">
           <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-red-700 mb-2.5 px-1">
             <span id="aiSpotlightCounter">Disegno 1 di 1</span>
-            <span id="aiSpotlightStatus">Analisi CLIP in corso...</span>
+            <span id="aiSpotlightStatus">Analisi MobileCLIP in corso...</span>
           </div>
           <div id="aiSpotlightCard"></div>
         </div>
@@ -786,23 +752,12 @@
       return found;
     }
 
-    // REAL LOCAL MODEL: Xenova/clip-vit-base-patch32 (zero-shot-image-classification)
-    class LocalClipSketchJudge {
+    // FAST LOCAL MODEL: Xenova/mobileclip_s0 (zero-shot-image-classification)
+    class FastMobileClipSketchJudge {
       constructor() {
         this.zeroShotClassifier = null;
         this.loadingPromise = null;
         this.isReady = false;
-      }
-
-      updatePreloadUI(pct, stage, detail) {
-        const bar = document.getElementById("preloadProgressBar");
-        const stageEl = document.getElementById("preloadStageLabel");
-        const pctEl = document.getElementById("preloadPercentLabel");
-        const detailEl = document.getElementById("preloadStatusDetail");
-        if (bar) bar.style.width = `${pct}%`;
-        if (stageEl) stageEl.textContent = stage;
-        if (pctEl) pctEl.textContent = `${pct}%`;
-        if (detailEl) detailEl.textContent = detail;
       }
 
       setBadge(state, text) {
@@ -816,12 +771,11 @@
         else dot.className += "bg-emerald-600";
       }
 
-      async preloadAtStartup() {
-        if (this.isReady) return;
+      async ensureModelReady() {
+        if (this.isReady && this.zeroShotClassifier) return this.zeroShotClassifier;
         if (this.loadingPromise) return this.loadingPromise;
 
-        this.setBadge("loading", "CLIP: Caricamento...");
-        this.updatePreloadUI(20, "Modello Locale", "Inizializzazione runtime locale Transformers.js...");
+        this.setBadge("loading", "MobileCLIP: Caricamento...");
 
         this.loadingPromise = (async () => {
           const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1");
@@ -831,24 +785,14 @@
             env.backends.onnx.wasm.numThreads = 1;
           }
 
-          this.updatePreloadUI(45, "Download CLIP", "Caricamento locale Xenova/clip-vit-base-patch32 (q8)...");
           this.zeroShotClassifier = await pipeline(
             "zero-shot-image-classification",
-            "Xenova/clip-vit-base-patch32",
-            {
-              dtype: "q8",
-              progress_callback: (info) => {
-                if (info?.progress) {
-                  const scaled = Math.min(96, Math.max(45, Math.round(45 + info.progress * 0.5)));
-                  this.updatePreloadUI(scaled, "Cache Locale", "Salvataggio modello CLIP sul dispositivo...");
-                }
-              }
-            }
+            "Xenova/mobileclip_s0"
           );
 
           this.isReady = true;
-          this.setBadge("ready", "CLIP Locale Pronto");
-          this.updatePreloadUI(100, "Pronto", "Modello locale CLIP caricato!");
+          this.setBadge("ready", "MobileCLIP Pronto");
+          return this.zeroShotClassifier;
         })();
 
         return this.loadingPromise;
@@ -883,18 +827,18 @@
 
       buildCommentAfterScore({ score, targetWord, topClipGuess }) {
         if (score === 0) {
-          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): nessun tentativo azzeccato su 10.`;
+          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): 0/10 tentativi azzeccati.`;
         }
         if (score <= 3) {
-          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): solo ${score}/10 tentativi centrati.`;
+          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): solo ${score}/10 tentativi centrati.`;
         }
         if (score <= 6) {
-          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): ${score}/10 tentativi azzeccati.`;
+          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): ${score}/10 tentativi azzeccati.`;
         }
         if (score <= 8) {
-          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): ben ${score}/10 tentativi indovinati!`;
+          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): ben ${score}/10 tentativi indovinati!`;
         }
-        return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): quasi pieno con ${score}/10 tentativi indovinati!`;
+        return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (MobileCLIP ha risposto "${topClipGuess}"): ${score}/10 tentativi indovinati!`;
       }
 
       async evaluateDrawing(dataUrl, targetWordObj, jsonWordList = FALLBACK_WORD_BANK) {
@@ -915,7 +859,7 @@
           };
         }
 
-        await this.preloadAtStartup();
+        const classifier = await this.ensureModelReady();
 
         const list = Array.isArray(jsonWordList) && jsonWordList.length > 0
           ? jsonWordList
@@ -923,7 +867,7 @@
 
         // Blind question ("Che è?"): send ONLY the drawing and candidate labels from JSON list
         const candidateLabels = list.map(item => `a drawing of ${item.en || item.it}`);
-        const outputs = await this.zeroShotClassifier(dataUrl, candidateLabels);
+        const outputs = await classifier(dataUrl, candidateLabels);
 
         const ranked = (outputs || []).map((out, idx) => {
           const matchedEntry = list[idx] || list[0];
@@ -940,7 +884,7 @@
 
         const topClipGuess = normalized[0]?.it || "incerto";
 
-        // 10 attempts sampled deterministically from CLIP's probability distribution over the JSON list
+        // 10 attempts based on MobileCLIP's probability distribution over the JSON list
         let hits = 0;
         let cumulative = 0;
         const thresholds = normalized.map(item => {
@@ -959,7 +903,7 @@
         const score = Math.max(0, Math.min(10, hits));
         const hitsOutOf100 = score * 10;
 
-        // Short comment built AFTER knowing the score and exact answer
+        // Comment generated AFTER knowing the score and exact answer
         const comment = this.buildCommentAfterScore({
           score,
           targetWord: targetIt,
@@ -1006,7 +950,7 @@
         this.hasSubmittedCurrentRound = false;
         this.aiEvalBusyRound = null;
         this.indovinateEvalBusyRound = null;
-        this.aiJudge = new LocalClipSketchJudge();
+        this.aiJudge = new FastMobileClipSketchJudge();
 
         this.initUI();
       }
@@ -1018,12 +962,6 @@
           sessionStorage.setItem("df_xmas_player_id", id);
         }
         return id;
-      }
-
-      setStartupButtonsLocked(locked) {
-        document.querySelectorAll("[data-startup-lock]").forEach(el => {
-          el.disabled = locked;
-        });
       }
 
       async initUI() {
@@ -1040,18 +978,11 @@
         this.setupCanvasEvents();
         window.addEventListener("resize", () => this.resizeCanvasPreservingContent());
 
-        this.setStartupButtonsLocked(true);
-        const [, imagesFound, loadedWords] = await Promise.all([
-          this.aiJudge.preloadAtStartup(),
+        const [imagesFound, loadedWords] = await Promise.all([
           discoverImagesInFolder(IMAGES_FOLDER),
           loadWordsFromJson(WORDS_JSON_FILE)
         ]);
         this.wordBank = loadedWords;
-        this.setStartupButtonsLocked(false);
-
-        const modal = document.getElementById("startupPreloadModal");
-        if (modal) modal.classList.add("hidden");
-
         this.availableImages = imagesFound;
         this.renderAvatarGalleries();
 
@@ -1060,6 +991,11 @@
         } else {
           document.getElementById("noImagesHint").classList.remove("hidden");
         }
+
+        // Start loading MobileCLIP in background without blocking the UI
+        this.aiJudge.ensureModelReady().catch((err) => {
+          console.warn("Caricamento MobileCLIP in background:", err);
+        });
       }
 
       renderAvatarGalleries() {
@@ -1175,10 +1111,6 @@
       }
 
       validateProfile() {
-        if (!this.aiJudge.isReady) {
-          this.showToast("Attendi che il modello locale CLIP finisca il caricamento!", "warning");
-          return false;
-        }
         const nick = document.getElementById("inputNickname").value.trim();
         if (!nick) {
           this.showToast("Inserisci prima il tuo Nickname!", "warning");
@@ -1423,7 +1355,7 @@
         document.getElementById("selectDrawingsCount").value = settings.drawingsPerPlayer;
         document.getElementById("selectRoundTime").value = settings.roundDuration;
 
-        const modeNames = { bascellIA: "bascellIA (CLIP)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
+        const modeNames = { bascellIA: "bascellIA (MobileCLIP)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
         document.getElementById("guestViewMode").textContent = modeNames[settings.mode] || settings.mode;
         document.getElementById("guestViewDrawings").textContent = `${settings.drawingsPerPlayer} a testa`;
         document.getElementById("guestViewTime").textContent = `${settings.roundDuration} sec`;
@@ -1449,6 +1381,9 @@
         if (!this.isCoordinator || !this.roomCode) return;
         this.highlightModeCard(mode);
         await update(ref(db, `rooms/${this.roomCode}/settings`), { mode });
+        if (mode === "bascellIA" || mode === "indovinate") {
+          this.aiJudge.ensureModelReady().catch(() => {});
+        }
       }
 
       async syncRoomSettings() {
@@ -1470,10 +1405,6 @@
 
       async startGame() {
         if (!this.isCoordinator || !this.roomCode) return;
-        if (!this.aiJudge.isReady) {
-          this.showToast("Attendi che il modello locale CLIP finisca il caricamento!", "warning");
-          return;
-        }
 
         const players = Object.values(this.roomData.players || {});
         const mode = this.roomData.settings?.mode || "bascellIA";
@@ -1482,6 +1413,10 @@
         if ((mode === "indovinate" || mode === "giudici") && players.length < 2) {
           this.showToast("Servono almeno 2 giocatori per questa modalità!", "warning");
           return;
+        }
+
+        if (mode === "bascellIA" || mode === "indovinate") {
+          this.aiJudge.ensureModelReady().catch(() => {});
         }
 
         const scoreUpdates = {};
@@ -1541,8 +1476,8 @@
         document.getElementById("hudRoundTotal").textContent = gs.totalRounds;
 
         const modeLabels = {
-          bascellIA: "Modalità: bascellIA (CLIP)",
-          indovinate: "Modalità: Indovinate + CLIP",
+          bascellIA: "Modalità: bascellIA (MobileCLIP)",
+          indovinate: "Modalità: Indovinate + MobileCLIP",
           giudici: "Modalità: Giocatori Giudici"
         };
         document.getElementById("hudModeLabel").textContent = modeLabels[mode] || mode;
@@ -1563,7 +1498,7 @@
           guessBox.classList.remove("hidden");
           document.getElementById("guessChatFeed").innerHTML = `
             <div class="text-xs text-slate-400 italic text-center py-1">
-              Indovina la parola natalizia! A fine manche CLIP locale valuterà il disegno e farà la media con i tentativi.
+              Indovina la parola natalizia! A fine manche MobileCLIP valuterà il disegno e farà la media con i tentativi.
             </div>
           `;
 
@@ -1839,7 +1774,7 @@
         if (mode === "bascellIA") {
           spotlightStage.classList.remove("hidden");
           gallery.classList.add("hidden");
-          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione CLIP Locale Step-by-Step";
+          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione MobileCLIP Step-by-Step";
           document.getElementById("resultsMainTitle").textContent = "Verdetto Natalizio di bascellIA";
 
           const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
@@ -1875,7 +1810,7 @@
           const ev = aiEvals[currentSub.playerId];
 
           if (!ev) {
-            document.getElementById("aiSpotlightStatus").textContent = "Inferenza CLIP in corso...";
+            document.getElementById("aiSpotlightStatus").textContent = "Inferenza MobileCLIP in corso...";
             document.getElementById("aiSpotlightCard").innerHTML = `
               <div class="rounded-3xl border-2 border-red-200 bg-red-50/60 p-6 text-center space-y-4">
                 <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
@@ -1884,7 +1819,7 @@
                 </div>
                 <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-red-100 mx-auto" />
                 <div class="font-display font-bold text-red-800 text-base">
-                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>CLIP locale sta provando a indovinare dalla lista JSON...
+                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>MobileCLIP sta provando a indovinare dalla lista JSON...
                 </div>
               </div>
             `;
@@ -2021,7 +1956,7 @@
             }
           }
 
-          document.getElementById("resultsSubtitleBadge").textContent = "Media Tentativi + CLIP";
+          document.getElementById("resultsSubtitleBadge").textContent = "Media Tentativi + MobileCLIP";
           document.getElementById("resultsMainTitle").textContent = gs.winnerName
             ? `🎄 ${gs.winnerName} ha indovinato! Voto medio: ${combined ? combined.averageScore : "..."}/10`
             : `Tempo scaduto! Voto medio: ${combined ? combined.averageScore : "..."}/10`;
@@ -2029,7 +1964,7 @@
           gallery.innerHTML = submissions.map(sub => {
             const avgDisplay = combined ? `${combined.averageScore}/10` : "Calcolo...";
             const breakdownText = combined
-              ? `Tentativi: <strong>${combined.attemptsScore}/10</strong> · CLIP: <strong>${combined.aiScore}/10</strong> · Media: <strong>${combined.averageScore}/10</strong>`
+              ? `Tentativi: <strong>${combined.attemptsScore}/10</strong> · MobileCLIP: <strong>${combined.aiScore}/10</strong> · Media: <strong>${combined.averageScore}/10</strong>`
               : "Analisi del disegno natalizio in corso...";
             const commentText = combined?.aiComment || "";
 
