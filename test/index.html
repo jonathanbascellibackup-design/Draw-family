@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test Diagnostico Worker Avatar</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 720px;
+      margin: 24px auto;
+      padding: 0 16px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .box {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 14px; }
+    input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+    button {
+      background: #4f46e5;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    img {
+      max-width: 260px;
+      max-height: 260px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      display: block;
+      margin-top: 10px;
+      background: #e2e8f0;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .err { color: #fca5a5; }
+    .ok { color: #86efac; }
+  </style>
+</head>
+<body>
+  <h2>Diagnostica Generazione Immagine (Worker)</h2>
+
+  <div class="box">
+    <label for="workerUrl">URL Worker</label>
+    <input id="workerUrl" type="text" value="https://1.jonathanbascelli-backup-3d1.workers.dev" />
+
+    <label for="promptInput">Prompt esatto da inviare</label>
+    <input id="promptInput" type="text" placeholder="Scrivi qui esattamente cosa vuoi..." />
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button id="btnRun" type="button">Invia e mostra tutto</button>
+      <button id="btnClear" type="button" style="background:#475569;">Pulisci log</button>
+    </div>
+  </div>
+
+  <div class="box">
+    <strong>Immagine ricevuta (senza fallback):</strong>
+    <div id="imgStatus" style="font-size:13px; color:#475569; margin-top:4px;">Nessuna immagine ancora</div>
+    <img id="previewImg" alt="Anteprima" style="display:none;" />
+  </div>
+
+  <div class="box">
+    <strong>Log dettagliato degli errori e della risposta:</strong>
+    <pre id="logOut"></pre>
+  </div>
+
+  <script>
+    const workerUrlEl = document.getElementById("workerUrl");
+    const promptEl = document.getElementById("promptInput");
+    const btnRun = document.getElementById("btnRun");
+    const btnClear = document.getElementById("btnClear");
+    const logOut = document.getElementById("logOut");
+    const previewImg = document.getElementById("previewImg");
+    const imgStatus = document.getElementById("imgStatus");
+
+    function log(line, cls = "") {
+      const time = new Date().toLocaleTimeString("it-IT");
+      const span = document.createElement("span");
+      if (cls) span.className = cls;
+      span.textContent = `[${time}] ${line}\n`;
+      logOut.appendChild(span);
+      logOut.scrollTop = logOut.scrollHeight;
+    }
+
+    function findImageSrc(parsed, contentType) {
+      if (!parsed) return null;
+      if (typeof parsed === "string") {
+        const s = parsed.trim();
+        if (s.startsWith("data:image/") || s.startsWith("http://") || s.startsWith("https://")) return s;
+        if (s.length > 80 && !s.startsWith("{") && !s.startsWith("<")) {
+          const mime = contentType.includes("jpeg") || contentType.includes("jpg") ? "image/jpeg" : "image/png";
+          return `data:${mime};base64,${s}`;
+        }
+        return null;
+      }
+      if (typeof parsed === "object") {
+        const keys = ["imageBase64", "image_base64", "image", "b64_json", "base64", "url"];
+        for (const k of keys) {
+          if (typeof parsed[k] === "string" && parsed[k].trim()) {
+            const v = parsed[k].trim();
+            if (v.startsWith("data:image/") || v.startsWith("http://") || v.startsWith("https://")) return v;
+            return `data:image/png;base64,${v}`;
+          }
+        }
+        if (parsed.result) {
+          const nested = findImageSrc(parsed.result, contentType);
+          if (nested) return nested;
+        }
+        if (Array.isArray(parsed.data) && parsed.data[0]) {
+          const first = findImageSrc(parsed.data[0], contentType);
+          if (first) return first;
+        }
+      }
+      return null;
+    }
+
+    btnClear.addEventListener("click", () => {
+      logOut.textContent = "";
+      previewImg.style.display = "none";
+      previewImg.removeAttribute("src");
+      imgStatus.textContent = "Nessuna immagine ancora";
+    });
+
+    btnRun.addEventListener("click", async () => {
+      const url = workerUrlEl.value.trim();
+      const prompt = promptEl.value.trim();
+      if (!url) {
+        log("ERRORE INPUT: URL Worker vuoto", "err");
+        return;
+      }
+      if (!prompt) {
+        log("ERRORE INPUT: Prompt vuoto", "err");
+        return;
+      }
+
+      btnRun.disabled = true;
+      previewImg.style.display = "none";
+      imgStatus.textContent = "Richiesta in corso...";
+      log(`POST -> ${url}`);
+      log(`Payload inviato: ${JSON.stringify({ prompt })}`);
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 20000);
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt }),
+          signal: controller.signal
+        });
+        clearTimeout(timeout);
+
+        const contentType = res.headers.get("content-type") || "(assente)";
+        log(`HTTP Status: ${res.status} ${res.statusText} | Content-Type: ${contentType}`, res.ok ? "ok" : "err");
+
+        if (contentType.startsWith("image/")) {
+          const blob = await res.blob();
+          log(`Ricevuto Blob immagine: ${blob.size} bytes (${blob.type})`, "ok");
+          const objUrl = URL.createObjectURL(blob);
+          previewImg.onload = () => {
+            imgStatus.textContent = `Immagine caricata (${previewImg.naturalWidth}x${previewImg.naturalHeight})`;
+          };
+          previewImg.onerror = () => {
+            log("ERRORE IMG: il browser non riesce a decodificare il Blob immagine", "err");
+            imgStatus.textContent = "Errore decodifica immagine";
+          };
+          previewImg.src = objUrl;
+          previewImg.style.display = "block";
+          return;
+        }
+
+        const rawText = await res.text();
+        log(`Lunghezza testo risposta: ${rawText.length} caratteri`);
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(rawText);
+          log("JSON parsato correttamente. Chiavi principali: " + Object.keys(parsed || {}).join(", "), "ok");
+        } catch (jsonErr) {
+          log(`ERRORE JSON.parse: ${jsonErr.message}`, "err");
+          log("Anteprima testo grezzo: " + rawText.slice(0, 600), "err");
+          imgStatus.textContent = "Risposta non JSON";
+          return;
+        }
+
+        if (parsed && typeof parsed === "object" && parsed.error) {
+          log(`ERRORE DAL WORKER (parsed.error): ${JSON.stringify(parsed.error)}`, "err");
+        }
+
+        const src = findImageSrc(parsed, contentType);
+        if (!src) {
+          log("ERRORE ESTRAZIONE: nessun campo immagine trovato nel JSON. Contenuto: " + JSON.stringify(parsed).slice(0, 600), "err");
+          imgStatus.textContent = "Nessuna immagine trovata nella risposta";
+          return;
+        }
+
+        log(`Src estratto (inizio): ${src.slice(0, 70)}... (lunghezza ${src.length})`, "ok");
+        previewImg.onload = () => {
+          log(`Immagine renderizzata con successo (${previewImg.naturalWidth}x${previewImg.naturalHeight})`, "ok");
+          imgStatus.textContent = `Immagine caricata (${previewImg.naturalWidth}x${previewImg.naturalHeight})`;
+        };
+        previewImg.onerror = () => {
+          log("ERRORE IMG: <img> ha fallito il caricamento di src (base64 corrotto o URL bloccato)", "err");
+          imgStatus.textContent = "Errore caricamento <img>";
+        };
+        previewImg.src = src;
+        previewImg.style.display = "block";
+
+      } catch (err) {
+        clearTimeout(timeout);
+        log(`ECCEZIONE FETCH/RETE: name=${err.name} | message=${err.message}`, "err");
+        imgStatus.textContent = `Errore: ${err.message}`;
+      } finally {
+        btnRun.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
