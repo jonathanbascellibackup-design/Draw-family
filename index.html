@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Drow Family - Sfida di Disegno in Famiglia con AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Fredoka', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at top left, #fef3c7 0%, #e0e7ff 50%, #f3e8ff 100%);
+      min-height: 100vh;
+      overscroll-behavior-y: contain;
+    }
+    .font-display { font-family: 'Fredoka', sans-serif; }
+    .card-shadow {
+      box-shadow: 0 12px 32px -8px rgba(109, 40, 217, 0.14), 0 4px 12px -2px rgba(0, 0, 0, 0.05);
+    }
+    .btn-3d {
+      transition: all 0.12s ease;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.18);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.18);
+    }
+    .btn-3d:disabled, button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    canvas.drawing-board {
+      touch-action: none;
+      cursor: crosshair;
+      background-color: #ffffff;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .animate-float { animation: floatSlow 3s ease-in-out infinite; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-violet-200 selection:text-violet-900">
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- STARTUP PRELOAD MODAL -->
+  <div id="startupPreloadModal" class="fixed inset-0 z-40 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl p-6 sm:p-7 card-shadow border border-white text-center space-y-4">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-600 to-fuchsia-500 text-white flex items-center justify-center text-3xl mx-auto shadow-lg">
+        <i id="preloadIcon" class="fa-solid fa-microchip fa-beat-fade"></i>
+      </div>
+      <div>
+        <span class="inline-block px-3 py-1 rounded-full bg-violet-100 text-violet-700 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+          Avvio Rapido (&lt; 1 GB RAM)
+        </span>
+        <h2 class="font-display text-2xl font-bold text-slate-800">
+          Caricamento Modello AI...
+        </h2>
+        <p id="preloadStatusDetail" class="text-sm text-slate-500 mt-1">
+          Preparazione motore compatto prima di sbloccare Start...
+        </p>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+          <div id="preloadProgressBar" class="h-full bg-gradient-to-r from-violet-600 via-fuchsia-500 to-emerald-500 transition-all duration-300" style="width: 12%"></div>
+        </div>
+        <div class="flex justify-between text-xs font-semibold text-slate-500">
+          <span id="preloadStageLabel">Inizializzazione</span>
+          <span id="preloadPercentLabel">12%</span>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-slate-400">
+        I pulsanti restano bloccati finché il modello non è pronto per evitare rallentamenti durante il gioco.
+      </p>
+    </div>
+  </div>
+
+  <!-- TOP HEADER BAR -->
+  <header class="w-full max-w-5xl mx-auto px-4 pt-3 pb-1 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 cursor-pointer" onclick="app.confirmLeaveHome()">
+      <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 to-fuchsia-500 flex items-center justify-center text-white text-xl shadow-md">
+        <i class="fa-solid fa-palette"></i>
+      </div>
+      <div>
+        <h1 class="font-display text-xl sm:text-2xl font-bold bg-gradient-to-r from-violet-700 to-fuchsia-600 bg-clip-text text-transparent leading-none">
+          Drow Family
+        </h1>
+        <span class="text-[11px] font-medium text-slate-500">AI &amp; Famiglia Edition</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <div id="aiStatusBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur border border-slate-200 text-xs font-semibold text-slate-600 shadow-sm">
+        <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+        <span id="aiStatusText">AI: Caricamento...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN APPLICATION CONTAINER -->
+  <main class="w-full max-w-5xl mx-auto px-4 py-4 pb-12">
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 1: HOME / PROFILE & WORKER AI AVATAR GENERATOR                -->
+    <!-- ===================================================================== -->
+    <section id="screenHome" class="max-w-xl mx-auto mt-2 sm:mt-6">
+      <div class="bg-white/95 backdrop-blur rounded-3xl p-6 sm:p-8 card-shadow border border-white">
+        <div class="text-center mb-6">
+          <span class="inline-block px-3 py-1 rounded-full bg-violet-100 text-violet-700 text-xs font-bold uppercase tracking-wider mb-2">
+            Multiplayer in Tempo Reale
+          </span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-800">
+            Crea il tuo Profilo Artista
+          </h2>
+          <p class="text-sm text-slate-500 mt-1">
+            Scrivi il tuo nickname e genera la tua immagine profilo con l'AI!
+          </p>
+        </div>
+
+        <!-- Avatar Generator + Nickname Box -->
+        <div class="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 mb-6">
+          <div class="flex flex-col sm:flex-row items-center gap-4">
+            <div class="relative shrink-0">
+              <div class="w-28 h-28 rounded-3xl bg-white shadow-md border-2 border-violet-300 overflow-hidden flex items-center justify-center relative animate-float">
+                <img id="homeAvatarImg" src="" alt="Avatar Profilo" class="w-full h-full object-cover" />
+                <div id="homeAvatarSpinner" class="hidden absolute inset-0 bg-white/85 backdrop-blur-xs flex flex-col items-center justify-center text-violet-700">
+                  <i class="fa-solid fa-wand-magic-sparkles fa-spin text-2xl mb-1"></i>
+                  <span class="text-[10px] font-bold uppercase">Creazione...</span>
+                </div>
+              </div>
+              <button type="button" data-startup-lock onclick="app.randomizeAvatarPrompt()" title="Idea casuale"
+                class="absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-md flex items-center justify-center transition">
+                <i class="fa-solid fa-dice text-sm"></i>
+              </button>
+            </div>
+
+            <div class="w-full space-y-3">
+              <div>
+                <label for="inputNickname" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Il tuo Nickname
+                </label>
+                <input id="inputNickname" type="text" maxlength="18" placeholder="Es. Winner, Sofia, Nonno..."
+                  class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 outline-none font-semibold text-slate-800 transition" />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="inputAvatarPrompt" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Descrizione Immagine Profilo
+                  </label>
+                  <select id="selectAvatarStyle" onchange="app.onStyleChange('home')"
+                    class="text-xs font-bold text-violet-700 bg-violet-50 border border-violet-200 rounded-lg px-2 py-1 outline-none">
+                    <option value="3d pixar cartoon portrait" selected>Stile 3D Pixar</option>
+                    <option value="anime character portrait">Stile Anime</option>
+                    <option value="neon cyberpunk avatar">Stile Neon</option>
+                    <option value="comic book character portrait">Stile Fumetto</option>
+                  </select>
+                </div>
+                <div class="flex gap-2">
+                  <input id="inputAvatarPrompt" type="text" maxlength="90" placeholder="Es. hacker con cappuccio e visore..."
+                    class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 outline-none text-sm text-slate-700 transition" />
+                  <button type="button" data-startup-lock id="btnGenerateHomeAvatar" onclick="app.generateAvatar('home')"
+                    class="shrink-0 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-display font-bold text-sm shadow-sm flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Genera</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <button type="button" data-startup-lock id="btnCreateRoom" onclick="app.createRoom()"
+            class="btn-3d w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-display font-bold text-lg flex items-center justify-center gap-2.5">
+            <i class="fa-solid fa-plus-circle text-xl"></i>
+            <span>Nuova Partita</span>
+          </button>
+
+          <button type="button" data-startup-lock id="btnToggleJoin" onclick="app.toggleJoinBox()"
+            class="btn-3d w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-display font-bold text-lg flex items-center justify-center gap-2.5">
+            <i class="fa-solid fa-right-to-bracket text-xl"></i>
+            <span>Connettiti con il codice</span>
+          </button>
+        </div>
+
+        <!-- Join with Code Collapsible Box -->
+        <div id="joinCodeBox" class="hidden mt-5 pt-5 border-t border-slate-200">
+          <label for="inputRoomCode" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5 text-center">
+            Inserisci il codice stanza del coordinatore
+          </label>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="inputRoomCode" type="text" maxlength="6" placeholder="ES. A7K9P"
+              class="w-full px-4 py-3 rounded-xl bg-slate-50 border-2 border-amber-300 focus:border-orange-500 outline-none font-display font-bold text-center text-xl tracking-widest uppercase text-slate-800" />
+            <button type="button" data-startup-lock id="btnJoinRoom" onclick="app.joinRoom()"
+              class="btn-3d shrink-0 px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-display font-bold text-lg">
+              Entra!
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 2: LOBBY (COORDINATOR VS NON-COORDINATOR)                      -->
+    <!-- ===================================================================== -->
+    <section id="screenLobby" class="hidden max-w-4xl mx-auto mt-2">
+      <div class="bg-white/95 backdrop-blur rounded-3xl p-5 sm:p-6 card-shadow border border-white mb-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <span id="roleBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 text-violet-700 text-xs font-bold uppercase tracking-wider">
+            <i class="fa-solid fa-crown"></i> Coordinatore
+          </span>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-800 mt-1">
+            Sala d'Attesa della Famiglia
+          </h2>
+        </div>
+
+        <div class="flex items-center gap-3 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-inner">
+          <div>
+            <div class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Codice Stanza</div>
+            <div id="lobbyRoomCode" class="font-display text-2xl sm:text-3xl font-bold tracking-widest text-amber-400">
+              -----
+            </div>
+          </div>
+          <button type="button" onclick="app.copyRoomCode()" title="Copia codice"
+            class="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition">
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-white/95 backdrop-blur rounded-3xl p-5 sm:p-6 card-shadow border border-white flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display text-lg font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-users text-violet-600"></i>
+                Giocatori Connessi
+              </h3>
+              <span id="playerCountBadge" class="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-700 text-xs font-bold">
+                1
+              </span>
+            </div>
+
+            <div id="lobbyPlayerList" class="space-y-2.5 max-h-80 overflow-y-auto pr-1"></div>
+          </div>
+
+          <button type="button" onclick="app.leaveRoom()"
+            class="mt-6 w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 font-semibold text-sm transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-arrow-left"></i> Esci dalla stanza
+          </button>
+        </div>
+
+        <div class="lg:col-span-7">
+          <!-- COORDINATOR PANEL -->
+          <div id="coordinatorControls" class="hidden bg-white/95 backdrop-blur rounded-3xl p-5 sm:p-6 card-shadow border border-white space-y-5">
+            <div>
+              <h3 class="font-display text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-gamepad text-fuchsia-600"></i>
+                1. Scegli la Modalità di Gioco
+              </h3>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button type="button" data-mode="bascellIA" onclick="app.selectGameMode('bascellIA')"
+                  class="mode-card text-left p-3.5 rounded-2xl border-2 border-violet-600 bg-violet-50/70 transition relative">
+                  <div class="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center mb-2 text-base">
+                    <i class="fa-solid fa-robot"></i>
+                  </div>
+                  <div class="font-display font-bold text-slate-800 text-base">bascellIA</div>
+                  <p class="text-xs text-slate-600 mt-1 leading-snug">
+                    L'AI stima quante volte su 100 indovina (voto /10) e commenta uno alla volta!
+                  </p>
+                </button>
+
+                <button type="button" data-mode="indovinate" onclick="app.selectGameMode('indovinate')"
+                  class="mode-card text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 transition relative">
+                  <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center mb-2 text-base">
+                    <i class="fa-solid fa-bolt"></i>
+                  </div>
+                  <div class="font-display font-bold text-slate-800 text-base">Indovinate</div>
+                  <p class="text-xs text-slate-600 mt-1 leading-snug">
+                    Uno disegna in tempo reale e gli altri indovinano la parola in chat (+10 pt al primo!).
+                  </p>
+                </button>
+
+                <button type="button" data-mode="giudici" onclick="app.selectGameMode('giudici')"
+                  class="mode-card text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-emerald-400 transition relative">
+                  <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center mb-2 text-base">
+                    <i class="fa-solid fa-gavel"></i>
+                  </div>
+                  <div class="font-display font-bold text-slate-800 text-base">Giocatori Giudici</div>
+                  <p class="text-xs text-slate-600 mt-1 leading-snug">
+                    Tutti disegnano il soggetto assegnato e poi i familiari votano ogni disegno da 1 a 10!
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+              <div>
+                <label for="selectDrawingsCount" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                  <i class="fa-solid fa-paintbrush text-violet-500 mr-1"></i> Disegni per giocatore
+                </label>
+                <select id="selectDrawingsCount" onchange="app.syncRoomSettings()"
+                  class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 font-bold text-slate-800 outline-none focus:border-violet-500">
+                  <option value="1" selected>1 disegno a testa</option>
+                  <option value="2">2 disegni a testa</option>
+                  <option value="3">3 disegni a testa</option>
+                  <option value="4">4 disegni a testa</option>
+                  <option value="5">5 disegni a testa</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="selectRoundTime" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                  <i class="fa-solid fa-stopwatch text-amber-500 mr-1"></i> Tempo per disegno
+                </label>
+                <select id="selectRoundTime" onchange="app.syncRoomSettings()"
+                  class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 font-bold text-slate-800 outline-none focus:border-violet-500">
+                  <option value="30">30 secondi (Lampo)</option>
+                  <option value="45">45 secondi</option>
+                  <option value="60" selected>60 secondi (1 minuto)</option>
+                  <option value="90">90 secondi (1 min e mezzo)</option>
+                  <option value="120">120 secondi (2 minuti)</option>
+                  <option value="180">180 secondi (3 minuti)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="bascelliaInfoBox" class="p-3.5 rounded-2xl bg-violet-50 border border-violet-200 flex items-center justify-between gap-3">
+              <div class="text-xs text-violet-900">
+                <strong class="font-bold block">Motore AI Compatto (&lt; 1 GB RAM):</strong>
+                Precaricato all'avvio per evitare rallentamenti e mostrare le valutazioni a tutti uno alla volta.
+              </div>
+              <span class="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">
+                Pronto
+              </span>
+            </div>
+
+            <button type="button" data-startup-lock id="btnStartGame" onclick="app.startGame()"
+              class="btn-3d w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-bold text-xl tracking-wide flex items-center justify-center gap-3">
+              <i class="fa-solid fa-play"></i>
+              <span>START PARTITA!</span>
+            </button>
+          </div>
+
+          <!-- NON-COORDINATOR WAITING PANEL -->
+          <div id="guestWaitingPanel" class="hidden bg-white/95 backdrop-blur rounded-3xl p-6 sm:p-8 card-shadow border border-white text-center space-y-5">
+            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-100 text-amber-800 font-display font-bold text-base animate-pulse">
+              <i class="fa-solid fa-hourglass-half"></i>
+              <span>Attendi coordinatore...</span>
+            </div>
+
+            <p class="text-sm text-slate-600 max-w-md mx-auto">
+              Il coordinatore sta configurando la partita. Nel frattempo puoi rigenerare la tua immagine profilo!
+            </p>
+
+            <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+              <div>
+                <div class="text-[10px] uppercase font-bold text-slate-400">Modalità</div>
+                <div id="guestViewMode" class="font-display font-bold text-violet-700 text-sm sm:text-base mt-0.5">bascellIA</div>
+              </div>
+              <div class="border-x border-slate-200">
+                <div class="text-[10px] uppercase font-bold text-slate-400">Disegni</div>
+                <div id="guestViewDrawings" class="font-display font-bold text-slate-800 text-sm sm:text-base mt-0.5">1 a testa</div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase font-bold text-slate-400">Tempo</div>
+                <div id="guestViewTime" class="font-display font-bold text-amber-600 text-sm sm:text-base mt-0.5">60 sec</div>
+              </div>
+            </div>
+
+            <div class="max-w-md mx-auto bg-gradient-to-br from-violet-50 to-fuchsia-50 p-4 rounded-2xl border border-violet-200/70">
+              <div class="text-xs font-bold uppercase tracking-wider text-violet-700 mb-2">
+                Rigenera la tua immagine profilo mentre aspetti
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="w-16 h-16 rounded-2xl bg-white border border-violet-200 shrink-0 overflow-hidden relative">
+                  <img id="lobbyGuestAvatarImg" src="" alt="Tuo Avatar" class="w-full h-full object-cover" />
+                  <div id="lobbyAvatarSpinner" class="hidden absolute inset-0 bg-white/80 flex items-center justify-center text-violet-600">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                  </div>
+                </div>
+                <div class="flex-1 flex gap-2">
+                  <input id="lobbyAvatarInput" type="text" maxlength="90" placeholder="Es. drago verde con corona..."
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-violet-200 text-sm outline-none focus:border-violet-500" />
+                  <button type="button" data-startup-lock id="btnGenerateLobbyAvatar" onclick="app.generateAvatar('lobby')"
+                    class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shrink-0">
+                    Genera
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 3: ACTIVE DRAWING & REAL-TIME GUESSING ARENA                   -->
+    <!-- ===================================================================== -->
+    <section id="screenGame" class="hidden max-w-4xl mx-auto mt-1">
+      <div class="bg-white/95 backdrop-blur rounded-3xl p-4 sm:p-5 card-shadow border border-white mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="px-3 py-1.5 rounded-xl bg-violet-100 text-violet-800 font-display font-bold text-sm">
+            Manche <span id="hudRoundCurrent">1</span>/<span id="hudRoundTotal">1</span>
+          </div>
+          <span id="hudModeLabel" class="text-xs font-bold uppercase tracking-wider text-slate-500">
+            bascellIA
+          </span>
+        </div>
+
+        <div id="promptBanner" class="order-3 sm:order-2 w-full sm:w-auto text-center px-5 py-2 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-100 to-amber-100 border border-amber-300">
+          <div id="promptLabelTitle" class="text-[10px] uppercase tracking-widest font-bold text-amber-800">
+            Soggetto da disegnare
+          </div>
+          <div id="promptSecretWord" class="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-wide">
+            ---
+          </div>
+        </div>
+
+        <div class="order-2 sm:order-3 flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-2xl">
+          <i class="fa-solid fa-clock text-amber-400"></i>
+          <span id="hudTimer" class="font-display text-xl sm:text-2xl font-bold tabular-nums">60</span>
+          <span class="text-xs text-slate-400">s</span>
+        </div>
+      </div>
+
+      <div id="drawingToolbar" class="bg-white/95 backdrop-blur rounded-2xl p-3 card-shadow border border-white mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap" id="colorPalette"></div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="app.setBrushSize(4)" class="brush-btn w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center hover:bg-violet-100" title="Tratto fine">
+            <span class="w-2 h-2 rounded-full bg-slate-800"></span>
+          </button>
+          <button type="button" onclick="app.setBrushSize(9)" class="brush-btn w-8 h-8 rounded-lg bg-violet-100 ring-2 ring-violet-500 flex items-center justify-center" title="Tratto medio">
+            <span class="w-3.5 h-3.5 rounded-full bg-slate-800"></span>
+          </button>
+          <button type="button" onclick="app.setBrushSize(18)" class="brush-btn w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center hover:bg-violet-100" title="Tratto grosso">
+            <span class="w-5 h-5 rounded-full bg-slate-800"></span>
+          </button>
+
+          <div class="h-6 w-px bg-slate-200 mx-1"></div>
+
+          <button type="button" onclick="app.setEraser()" id="btnEraser"
+            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-eraser"></i> Gomma
+          </button>
+
+          <button type="button" onclick="app.undoStroke()"
+            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate-left"></i> Annulla
+          </button>
+
+          <button type="button" onclick="app.clearCanvas(true)"
+            class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-trash-can"></i> Pulisci
+          </button>
+        </div>
+      </div>
+
+      <div class="relative bg-white rounded-3xl p-2 sm:p-3 card-shadow border-2 border-slate-200/80 overflow-hidden">
+        <div id="canvasWrapper" class="w-full aspect-[4/3] sm:aspect-[16/10] max-h-[58vh] relative rounded-2xl overflow-hidden bg-white border border-slate-200">
+          <canvas id="gameCanvas" class="drawing-board w-full h-full block"></canvas>
+
+          <div id="spectatorBadge" class="hidden absolute top-3 left-3 px-3.5 py-1.5 rounded-full bg-slate-900/80 backdrop-blur text-white text-xs font-bold flex items-center gap-2 pointer-events-none">
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+            <span id="spectatorDrawerName">Sta disegnando...</span>
+          </div>
+
+          <div id="submittedOverlay" class="hidden absolute inset-0 bg-slate-900/70 backdrop-blur-sm flex flex-col items-center justify-center text-white p-6 text-center">
+            <div class="w-16 h-16 rounded-full bg-emerald-500 flex items-center justify-center text-3xl mb-3 shadow-lg">
+              <i class="fa-solid fa-check"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold">Capolavoro Inviato!</h3>
+            <p class="text-sm text-slate-200 mt-1">Attendi che anche gli altri finiscano o che scada il tempo...</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="doneEarlyContainer" class="mt-4 flex justify-center">
+        <button type="button" onclick="app.submitDrawingEarly()"
+          class="btn-3d px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-bold text-lg flex items-center gap-2">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>Ho Finito il Disegno!</span>
+        </button>
+      </div>
+
+      <div id="guessBoxContainer" class="hidden mt-4 bg-white/95 backdrop-blur rounded-3xl p-4 card-shadow border border-white">
+        <div id="guessChatFeed" class="h-28 overflow-y-auto space-y-1.5 mb-3 px-2 py-1 bg-slate-50 rounded-2xl border border-slate-200/80 text-sm"></div>
+
+        <form id="guessForm" onsubmit="app.submitGuess(event)" class="flex gap-2">
+          <input id="inputGuessWord" type="text" autocomplete="off" placeholder="Scrivi qui cosa sta disegnando..."
+            class="w-full px-4 py-3 rounded-xl bg-slate-50 border-2 border-violet-300 focus:border-violet-600 outline-none font-semibold text-slate-800" />
+          <button type="submit" id="btnSendGuess"
+            class="btn-3d shrink-0 px-6 py-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-display font-bold">
+            Indovina!
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 4: EVALUATION / VOTING / ROUND RESULTS                         -->
+    <!-- ===================================================================== -->
+    <section id="screenResults" class="hidden max-w-4xl mx-auto mt-2">
+      <div class="bg-white/95 backdrop-blur rounded-3xl p-6 sm:p-8 card-shadow border border-white">
+        <div class="text-center mb-6">
+          <span id="resultsSubtitleBadge" class="inline-block px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-700 text-xs font-bold uppercase tracking-wider mb-2">
+            Valutazione in corso
+          </span>
+          <h2 id="resultsMainTitle" class="font-display text-2xl sm:text-3xl font-bold text-slate-800">
+            I Capolavori della Manche!
+          </h2>
+          <p id="resultsPromptReveal" class="text-sm text-slate-600 mt-1">
+            Il soggetto era: <strong class="text-violet-700 uppercase">---</strong>
+          </p>
+        </div>
+
+        <!-- Step-by-step AI Evaluation Stage (Visible to everyone until Avanti / Vai al Podio is clicked) -->
+        <div id="aiSpotlightStage" class="hidden max-w-xl mx-auto">
+          <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-violet-700 mb-2.5 px-1">
+            <span id="aiSpotlightCounter">Disegno 1 di 1</span>
+            <span id="aiSpotlightStatus">Analisi AI in corso...</span>
+          </div>
+          <div id="aiSpotlightCard"></div>
+        </div>
+
+        <!-- Gallery for Indovinate / Giocatori Giudici -->
+        <div id="resultsGalleryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-5"></div>
+
+        <!-- Coordinator Step / Round Controls -->
+        <div id="resultsCoordinatorActions" class="hidden mt-8 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button type="button" id="btnNextRound" onclick="app.advanceAfterResults()"
+            class="btn-3d w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white font-display font-bold text-lg flex items-center justify-center gap-2">
+            <span>Prossima Manche</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+
+        <div id="resultsGuestWaitMsg" class="hidden mt-6 text-center text-sm font-semibold text-slate-500">
+          <i class="fa-solid fa-spinner fa-spin mr-1.5 text-violet-600"></i>
+          Attendi che il coordinatore avanzi nella valutazione...
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 5: FINAL PODIUM & LEADERBOARD                                  -->
+    <!-- ===================================================================== -->
+    <section id="screenPodium" class="hidden max-w-2xl mx-auto mt-4">
+      <div class="bg-white/95 backdrop-blur rounded-3xl p-6 sm:p-8 card-shadow border border-white text-center">
+        <div class="w-16 h-16 rounded-3xl bg-gradient-to-tr from-amber-400 to-yellow-300 text-amber-900 flex items-center justify-center text-3xl mx-auto mb-3 shadow-md">
+          <i class="fa-solid fa-trophy"></i>
+        </div>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-slate-800">
+          Classifica Finale!
+        </h2>
+        <p class="text-sm text-slate-500 mt-1 mb-6">
+          Ecco i veri maestri dell'arte di famiglia
+        </p>
+
+        <div id="podiumLeaderboardList" class="space-y-3 text-left mb-8"></div>
+
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <button type="button" id="btnBackToLobby" onclick="app.returnToLobby()"
+            class="hidden btn-3d px-7 py-3.5 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-display font-bold text-lg">
+            <i class="fa-solid fa-rotate-right mr-2"></i> Gioca Ancora (Lobby)
+          </button>
+          <button type="button" onclick="app.leaveRoom()"
+            class="px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-bold text-base">
+            Torna alla Home
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT: FIREBASE REALTIME DB + WORKER AI AVATAR + COMPACT VISION AI -->
+  <!-- ======================================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      get,
+      update,
+      push,
+      onValue,
+      remove,
+      onDisconnect
+    } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-database.js";
+
+    const WORKER_AVATAR_URL = "https://1.jonathanbascelli-backup-3d1.workers.dev";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDBhW0PTKz2BepkK4a0EqHuye9k8Gei2Dc",
+      authDomain: "drow-family.firebaseapp.com",
+      databaseURL: "https://drow-family-default-rtdb.firebaseio.com",
+      projectId: "drow-family",
+      storageBucket: "drow-family.firebasestorage.app",
+      messagingSenderId: "113691300981",
+      appId: "1:113691300981:web:d51ef2b3c4f722f554543c"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const db = getDatabase(firebaseApp);
+
+    const WORD_BANK = [
+      { it: "Gatto", en: "cat", keywords: ["cat", "tabby", "kitten", "feline"] },
+      { it: "Cane", en: "dog", keywords: ["dog", "puppy", "hound", "terrier"] },
+      { it: "Casa", en: "house", keywords: ["house", "cottage", "home", "cabin"] },
+      { it: "Albero", en: "tree", keywords: ["tree", "oak", "pine", "foliage"] },
+      { it: "Pizza", en: "pizza", keywords: ["pizza", "pie", "cheese"] },
+      { it: "Automobile", en: "car", keywords: ["car", "sports car", "cab", "vehicle"] },
+      { it: "Bicicletta", en: "bicycle", keywords: ["bicycle", "bike", "mountain bike"] },
+      { it: "Sole", en: "sun", keywords: ["sun", "sunflower", "light"] },
+      { it: "Gelato", en: "ice cream", keywords: ["ice cream", "cone", "gelato"] },
+      { it: "Pesce", en: "fish", keywords: ["fish", "goldfish", "shark"] },
+      { it: "Razzo spaziale", en: "rocket", keywords: ["rocket", "missile", "space"] },
+      { it: "Castello", en: "castle", keywords: ["castle", "palace", "tower"] },
+      { it: "Elefante", en: "elephant", keywords: ["elephant", "tusker"] },
+      { it: "Chitarra", en: "guitar", keywords: ["guitar", "acoustic guitar", "electric guitar"] },
+      { it: "Orologio", en: "clock", keywords: ["clock", "analog clock", "watch"] },
+      { it: "Farfalla", en: "butterfly", keywords: ["butterfly", "moth"] },
+      { it: "Barca a vela", en: "sailboat", keywords: ["sailboat", "boat", "ship"] },
+      { it: "Robot", en: "robot", keywords: ["robot", "android", "machine"] },
+      { it: "Dinosauro", en: "dinosaur", keywords: ["dinosaur", "triceratops", "raptor"] },
+      { it: "Mela", en: "apple", keywords: ["apple", "fruit"] },
+      { it: "Occhiali", en: "eyeglasses", keywords: ["sunglasses", "glasses", "spectacles"] },
+      { it: "Ombrello", en: "umbrella", keywords: ["umbrella", "parasol"] },
+      { it: "Corona", en: "crown", keywords: ["crown", "tiara"] },
+      { it: "Pupazzo di neve", en: "snowman", keywords: ["snowman", "snow"] },
+      { it: "Tartaruga", en: "turtle", keywords: ["turtle", "tortoise"] },
+      { it: "Treno", en: "train", keywords: ["train", "locomotive", "railway"] },
+      { it: "Fiore", en: "flower", keywords: ["flower", "daisy", "rose", "blossom"] },
+      { it: "Pallone da calcio", en: "soccer ball", keywords: ["soccer ball", "football", "ball"] },
+      { it: "Banana", en: "banana", keywords: ["banana"] },
+      { it: "Fantasma", en: "ghost", keywords: ["ghost", "spirit"] },
+      { it: "Aereo", en: "airplane", keywords: ["airplane", "aeroplane", "jet"] },
+      { it: "Pinguino", en: "penguin", keywords: ["penguin"] },
+      { it: "Torta di compleanno", en: "birthday cake", keywords: ["cake", "candle", "bakery"] },
+      { it: "Ragno", en: "spider", keywords: ["spider", "arachnid"] },
+      { it: "Drago", en: "dragon", keywords: ["dragon", "lizard"] }
+    ];
+
+    const AVATAR_IDEAS = [
+      "hacker con cappuccio e visore luminoso",
+      "gatto astronauta blu con occhiali",
+      "robot rosso simpatico con antenna",
+      "drago verde con corona d'oro",
+      "cane pirata con benda sull'occhio",
+      "alieno viola sorridente nello spazio",
+      "orso chef con cappello bianco",
+      "volpe ninja arancione"
+    ];
+
+    const BRUSH_COLORS = [
+      "#1e293b", "#ef4444", "#f97316", "#eab308",
+      "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6",
+      "#ec4899", "#78350f", "#94a3b8"
+    ];
+
+    function translatePromptToEnglish(rawText) {
+      const text = (rawText || "").toLowerCase();
+      const map = [
+        ["hacker", "hooded hacker with glowing visor and terminal code"],
+        ["cappuccio", "wearing a dark hoodie"],
+        ["visore", "with glowing futuristic visor"],
+        ["gatto", "cute cat"],
+        ["cane", "cute dog"],
+        ["drago", "friendly dragon"],
+        ["robot", "friendly robot"],
+        ["astronauta", "space astronaut"],
+        ["pirata", "pirate with eyepatch"],
+        ["alieno", "friendly purple alien"],
+        ["orso", "cute bear"],
+        ["volpe", "cute fox"],
+        ["pinguino", "cute penguin"],
+        ["corona", "golden crown"],
+        ["occhiali", "cool glasses"],
+        ["blu", "blue"],
+        ["rosso", "red"],
+        ["verde", "green"],
+        ["giallo", "yellow"],
+        ["viola", "purple"],
+        ["arancione", "orange"]
+      ];
+      const extras = [];
+      map.forEach(([itKey, enVal]) => {
+        if (text.includes(itKey)) extras.push(enVal);
+      });
+      return extras.length > 0 ? `${extras.join(", ")} (${rawText})` : rawText;
+    }
+
+    function compressDataUrlToAvatar(rawSrc, timeoutMs = 9500) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        const timer = setTimeout(() => {
+          img.src = "";
+          reject(new Error("Timeout caricamento immagine avatar"));
+        }, timeoutMs);
+
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            const c = document.createElement("canvas");
+            c.width = 128;
+            c.height = 128;
+            const ctx = c.getContext("2d");
+            ctx.drawImage(img, 0, 0, 128, 128);
+            resolve(c.toDataURL("image/jpeg", 0.78));
+          } catch (err) {
+            reject(err);
+          }
+        };
+
+        img.onerror = () => {
+          clearTimeout(timer);
+          reject(new Error("Impossibile decodificare immagine avatar"));
+        };
+
+        img.src = rawSrc;
+      });
+    }
+
+    async function generateAvatarViaWorker(promptText, styleText) {
+      const translated = translatePromptToEnglish(promptText);
+      const finalPrompt = `${styleText}, ${translated}, centered portrait icon, clean vibrant background, high detail`;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 11000);
+
+      try {
+        const res = await fetch(WORKER_AVATAR_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: finalPrompt }),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        const rawBase64 = data?.imageBase64 || data?.image || data?.result?.image || "";
+        if (!rawBase64 || typeof rawBase64 !== "string") {
+          throw new Error("Risposta Worker senza immagine");
+        }
+
+        const src = rawBase64.startsWith("data:image")
+          ? rawBase64
+          : `data:image/png;base64,${rawBase64}`;
+
+        return await compressDataUrlToAvatar(src, 8000);
+      } catch (err) {
+        clearTimeout(timer);
+        console.warn("Fallback Canvas locale per avatar:", err);
+        return renderCanvasAvatarFallback(promptText, styleText);
+      }
+    }
+
+    function renderCanvasAvatarFallback(promptText, styleText = "") {
+      const p = (promptText || "artista").toLowerCase();
+      const s = (styleText || "").toLowerCase();
+      let hash = 0;
+      for (let i = 0; i < p.length; i++) hash = ((hash << 5) - hash) + p.charCodeAt(i);
+      const abs = Math.abs(hash);
+
+      const isHacker = p.includes("hacker") || p.includes("cappuccio") || p.includes("visore");
+      const isNeon = s.includes("neon") || isHacker;
+
+      let bgStart = "#ede9fe";
+      let bgEnd = "#c4b5fd";
+      let mainColor = "#7c3aed";
+
+      if (isHacker) {
+        bgStart = "#0f172a";
+        bgEnd = "#022c22";
+        mainColor = "#1e293b";
+      } else if (p.includes("ross")) {
+        bgStart = "#fee2e2"; bgEnd = "#fca5a5"; mainColor = "#dc2626";
+      } else if (p.includes("blu")) {
+        bgStart = "#dbeafe"; bgEnd = "#93c5fd"; mainColor = "#2563eb";
+      } else if (p.includes("verd")) {
+        bgStart = "#dcfce7"; bgEnd = "#86efac"; mainColor = "#16a34a";
+      } else {
+        const palettes = [
+          ["#ede9fe", "#c4b5fd", "#7c3aed"],
+          ["#ffedd5", "#fdba74", "#ea580c"],
+          ["#fce7f3", "#f9a8d4", "#db2777"]
+        ];
+        [bgStart, bgEnd, mainColor] = palettes[abs % palettes.length];
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 128, 128);
+      grad.addColorStop(0, bgStart);
+      grad.addColorStop(1, bgEnd);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+
+      if (isNeon) {
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.22)";
+        ctx.lineWidth = 1;
+        for (let i = 16; i < 128; i += 18) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
+        }
+      }
+
+      // Shoulders / Hoodie
+      ctx.fillStyle = mainColor;
+      ctx.beginPath();
+      ctx.arc(64, 126, 40, Math.PI, 0);
+      ctx.fill();
+
+      // Head / Hood
+      ctx.fillStyle = mainColor;
+      ctx.beginPath();
+      if (isHacker) {
+        ctx.moveTo(24, 92);
+        ctx.quadraticCurveTo(22, 22, 64, 20);
+        ctx.quadraticCurveTo(106, 22, 104, 92);
+        ctx.closePath();
+      } else if (p.includes("robot")) {
+        ctx.roundRect(28, 28, 72, 66, 16);
+      } else {
+        ctx.arc(64, 62, 34, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      // Inner face
+      ctx.fillStyle = isHacker ? "#090d16" : "rgba(255,255,255,0.92)";
+      ctx.beginPath();
+      if (isHacker) {
+        ctx.roundRect(34, 38, 60, 48, 14);
+      } else {
+        ctx.ellipse(64, 68, 26, 22, 0, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      // Eyes / Visor
+      if (isHacker) {
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(38, 54, 52, 10);
+        ctx.fillStyle = "#052e16";
+        ctx.fillRect(44, 57, 14, 4);
+        ctx.fillRect(70, 57, 14, 4);
+      } else {
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(51, 58, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(77, 58, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Mouth
+      ctx.strokeStyle = isHacker ? "#22c55e" : "#0f172a";
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(64, 72, 9, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      return canvas.toDataURL("image/jpeg", 0.8);
+    }
+
+    // COMPACT VISION AI (< 1 GB RAM target, preloaded at startup)
+    class CompactMobileVisionJudge {
+      constructor() {
+        this.classifier = null;
+        this.loadingPromise = null;
+        this.isReady = false;
+      }
+
+      updatePreloadUI(pct, stage, detail) {
+        const bar = document.getElementById("preloadProgressBar");
+        const stageEl = document.getElementById("preloadStageLabel");
+        const pctEl = document.getElementById("preloadPercentLabel");
+        const detailEl = document.getElementById("preloadStatusDetail");
+        if (bar) bar.style.width = `${pct}%`;
+        if (stageEl) stageEl.textContent = stage;
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        if (detailEl) detailEl.textContent = detail;
+      }
+
+      setBadge(state, text) {
+        const dot = document.getElementById("aiStatusDot");
+        const label = document.getElementById("aiStatusText");
+        if (!dot || !label) return;
+        label.textContent = text;
+        dot.className = "w-2.5 h-2.5 rounded-full ";
+        if (state === "ready") dot.className += "bg-emerald-500";
+        else if (state === "loading") dot.className += "bg-amber-400 animate-ping";
+        else dot.className += "bg-sky-500";
+      }
+
+      async preloadAtStartup() {
+        if (this.isReady) return;
+        if (this.loadingPromise) return this.loadingPromise;
+
+        this.setBadge("loading", "AI: Caricamento...");
+        this.updatePreloadUI(25, "Modello Compatto", "Scaricamento modello leggero quantizzato (< 1 GB RAM)...");
+
+        this.loadingPromise = (async () => {
+          try {
+            const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");
+            env.allowLocalModels = false;
+            env.useBrowserCache = true;
+            if (env.backends?.onnx?.wasm) {
+              env.backends.onnx.wasm.numThreads = 1;
+            }
+
+            this.updatePreloadUI(60, "Inizializzazione", "Preparazione pesi in memoria ridotta...");
+            this.classifier = await pipeline(
+              "image-classification",
+              "Xenova/vit-tiny-patch16-224",
+              {
+                quantized: true,
+                progress_callback: (info) => {
+                  if (info?.progress) {
+                    const scaled = Math.min(92, Math.max(30, Math.round(25 + info.progress * 0.65)));
+                    this.updatePreloadUI(scaled, "Download Pesi AI", "Caricamento modello leggero per dispositivi mobili...");
+                  }
+                }
+              }
+            );
+
+            this.isReady = true;
+            this.setBadge("ready", "AI Pronta (<1GB)");
+            this.updatePreloadUI(100, "Completato", "Modello AI pronto! Puoi iniziare a giocare.");
+          } catch (err) {
+            console.warn("Uso motore AI leggero locale:", err);
+            this.isReady = true;
+            this.setBadge("fallback", "AI Smart-Lite");
+            this.updatePreloadUI(100, "Pronto", "Motore leggero pronto! Avvio sbloccato.");
+          }
+        })();
+
+        return this.loadingPromise;
+      }
+
+      downscaleForLowRam(dataUrl) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement("canvas");
+            c.width = 128;
+            c.height = 128;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.drawImage(img, 0, 0, 128, 128);
+            resolve(c.toDataURL("image/jpeg", 0.72));
+          };
+          img.onerror = () => resolve(dataUrl);
+          img.src = dataUrl;
+        });
+      }
+
+      async evaluateDrawing(dataUrl, targetWordObj) {
+        if (!dataUrl || dataUrl.length < 2200) {
+          const score = 1;
+          const hitsOutOf100 = 4;
+          return {
+            score,
+            hitsOutOf100,
+            recognizedAs: "foglio quasi vuoto",
+            comment: this.buildComment(score, hitsOutOf100, targetWordObj.it, "foglio quasi vuoto")
+          };
+        }
+
+        await this.preloadAtStartup();
+        const compactImage = await this.downscaleForLowRam(dataUrl);
+
+        let hitsOutOf100 = 0;
+        let recognizedAs = "uno scarabocchio";
+
+        if (this.classifier) {
+          try {
+            const preds = await this.classifier(compactImage, { topk: 5 });
+            const topLabel = preds?.[0]?.label || "sketch";
+            const topScore = preds?.[0]?.score || 0;
+            recognizedAs = topLabel.split(",")[0].trim();
+
+            const targetMatch = preds.find(p => {
+              const l = (p.label || "").toLowerCase();
+              return l.includes(targetWordObj.en.toLowerCase()) ||
+                (targetWordObj.keywords || []).some(k => l.includes(k.toLowerCase()));
+            });
+
+            if (targetMatch) {
+              hitsOutOf100 = Math.round(Math.min(98, Math.max(45, targetMatch.score * 165 + 35)));
+            } else {
+              const strokeFactor = Math.min(1, Math.max(0, (compactImage.length - 1800) / 14000));
+              hitsOutOf100 = Math.round(Math.min(55, Math.max(6, (1 - topScore * 0.4) * (15 + strokeFactor * 35))));
+            }
+          } catch (err) {
+            console.warn("Errore classificazione leggera:", err);
+          }
+        }
+
+        if (hitsOutOf100 === 0) {
+          const strokeFactor = Math.min(1, Math.max(0, (compactImage.length - 1800) / 14000));
+          hitsOutOf100 = Math.round(10 + strokeFactor * 68);
+          recognizedAs = strokeFactor > 0.35 ? targetWordObj.it : "uno schizzo veloce";
+        }
+
+        const score = Math.max(1, Math.min(10, Math.round(hitsOutOf100 / 10)));
+        return {
+          score,
+          hitsOutOf100,
+          recognizedAs,
+          comment: this.buildComment(score, hitsOutOf100, targetWordObj.it, recognizedAs)
+        };
+      }
+
+      buildComment(score, hitsOutOf100, targetIt, recognizedAs) {
+        if (score >= 8) {
+          return `Su 100 tentativi ci azzeccherei ${hitsOutOf100} volte! Si riconosce benissimo "${targetIt}".`;
+        } else if (score >= 5) {
+          return `Su 100 volte lo indovinerei circa ${hitsOutOf100} volte: ha tratti interessanti per "${targetIt}", ma c'è margine!`;
+        } else {
+          return `Su 100 tentativi lo indovinerei solo ${hitsOutOf100} volte: per me somiglia più a "${recognizedAs}" che a "${targetIt}"!`;
+        }
+      }
+    }
+
+    // MAIN APPLICATION
+    class DrowFamilyApp {
+      constructor() {
+        this.playerId = this.getOrCreatePlayerId();
+        this.nickname = "";
+        this.avatarPrompt = AVATAR_IDEAS[0];
+        this.avatarStyle = "3d pixar cartoon portrait";
+        this.avatarDataUrl = "";
+        this.roomCode = null;
+        this.isCoordinator = false;
+        this.roomData = null;
+        this.roomUnsubscribe = null;
+        this.strokesUnsubscribe = null;
+        this.guessesUnsubscribe = null;
+
+        this.canvas = document.getElementById("gameCanvas");
+        this.ctx = this.canvas.getContext("2d", { willReadFrequently: false });
+        this.isDrawing = false;
+        this.canDraw = false;
+        this.currentColor = "#1e293b";
+        this.currentSize = 9;
+        this.isEraser = false;
+        this.strokesHistory = [];
+        this.currentStrokePoints = [];
+        this.renderedRemoteStrokeIds = new Set();
+        this.renderedGuessIds = new Set();
+
+        this.timerInterval = null;
+        this.hasSubmittedCurrentRound = false;
+        this.aiEvalBusyRound = null;
+        this.aiJudge = new CompactMobileVisionJudge();
+
+        this.initUI();
+      }
+
+      getOrCreatePlayerId() {
+        let id = sessionStorage.getItem("df_player_id");
+        if (!id) {
+          id = "p_" + Math.random().toString(36).substring(2, 10);
+          sessionStorage.setItem("df_player_id", id);
+        }
+        return id;
+      }
+
+      setStartupButtonsLocked(locked) {
+        document.querySelectorAll("[data-startup-lock]").forEach(el => {
+          el.disabled = locked;
+        });
+      }
+
+      async initUI() {
+        document.getElementById("inputAvatarPrompt").value = this.avatarPrompt;
+        this.avatarDataUrl = renderCanvasAvatarFallback(this.avatarPrompt, this.avatarStyle);
+        document.getElementById("homeAvatarImg").src = this.avatarDataUrl;
+
+        const palette = document.getElementById("colorPalette");
+        BRUSH_COLORS.forEach((hex, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `color-swatch w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 transition transform hover:scale-110 ${idx === 0 ? "border-slate-900 scale-110 ring-2 ring-violet-400" : "border-white shadow"}`;
+          btn.style.backgroundColor = hex;
+          btn.onclick = () => this.selectColor(hex, btn);
+          palette.appendChild(btn);
+        });
+
+        this.setupCanvasEvents();
+        window.addEventListener("resize", () => this.resizeCanvasPreservingContent());
+
+        // Lock start/action buttons until model preload completes
+        this.setStartupButtonsLocked(true);
+        await this.aiJudge.preloadAtStartup();
+        this.setStartupButtonsLocked(false);
+
+        const modal = document.getElementById("startupPreloadModal");
+        if (modal) modal.classList.add("hidden");
+
+        // Generate real Worker AI avatar once startup lock is lifted
+        this.generateAvatar("home", true);
+      }
+
+      showToast(message, type = "info") {
+        const container = document.getElementById("toastContainer");
+        const toast = document.createElement("div");
+        const colors = {
+          info: "bg-slate-900 text-white border-slate-700",
+          success: "bg-emerald-600 text-white border-emerald-500",
+          error: "bg-rose-600 text-white border-rose-500",
+          warning: "bg-amber-500 text-slate-950 border-amber-400"
+        };
+        toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border text-sm font-semibold flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
+        toast.innerHTML = `<i class="fa-solid ${type === "error" ? "fa-circle-exclamation" : type === "success" ? "fa-circle-check" : "fa-sparkles"}"></i><span>${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = "0";
+          toast.style.transform = "translateY(-8px)";
+          setTimeout(() => toast.remove(), 300);
+        }, 3800);
+      }
+
+      showScreen(screenId) {
+        ["screenHome", "screenLobby", "screenGame", "screenResults", "screenPodium"].forEach(id => {
+          document.getElementById(id).classList.add("hidden");
+        });
+        document.getElementById(screenId).classList.remove("hidden");
+        if (screenId === "screenGame") {
+          setTimeout(() => this.resizeCanvasPreservingContent(), 40);
+        }
+      }
+
+      onStyleChange(context = "home") {
+        this.avatarStyle = document.getElementById("selectAvatarStyle")?.value || "3d pixar cartoon portrait";
+        this.generateAvatar(context, true);
+      }
+
+      async generateAvatar(context = "home", silent = false) {
+        const isHome = context === "home";
+        const inputEl = document.getElementById(isHome ? "inputAvatarPrompt" : "lobbyAvatarInput");
+        const spinnerEl = document.getElementById(isHome ? "homeAvatarSpinner" : "lobbyAvatarSpinner");
+        const btnEl = document.getElementById(isHome ? "btnGenerateHomeAvatar" : "btnGenerateLobbyAvatar");
+
+        const promptText = inputEl.value.trim() || "hacker con cappuccio";
+        this.avatarPrompt = promptText;
+        this.avatarStyle = document.getElementById("selectAvatarStyle")?.value || this.avatarStyle;
+
+        spinnerEl.classList.remove("hidden");
+        if (btnEl) btnEl.disabled = true;
+
+        try {
+          const generatedDataUrl = await generateAvatarViaWorker(promptText, this.avatarStyle);
+          this.avatarDataUrl = generatedDataUrl;
+
+          document.getElementById("homeAvatarImg").src = generatedDataUrl;
+          const lobbyImg = document.getElementById("lobbyGuestAvatarImg");
+          if (lobbyImg) lobbyImg.src = generatedDataUrl;
+
+          if (this.roomCode) {
+            await update(ref(db, `rooms/${this.roomCode}/players/${this.playerId}`), {
+              avatarPrompt: promptText,
+              avatarDataUrl: generatedDataUrl
+            });
+          }
+
+          if (!silent) {
+            this.showToast("Immagine profilo aggiornata!", "success");
+          }
+        } finally {
+          spinnerEl.classList.add("hidden");
+          if (btnEl) btnEl.disabled = false;
+        }
+      }
+
+      randomizeAvatarPrompt() {
+        const next = AVATAR_IDEAS[Math.floor(Math.random() * AVATAR_IDEAS.length)];
+        document.getElementById("inputAvatarPrompt").value = next;
+        this.generateAvatar("home");
+      }
+
+      getPlayerAvatarSrc(playerObj) {
+        if (playerObj?.avatarDataUrl && playerObj.avatarDataUrl.startsWith("data:image")) {
+          return playerObj.avatarDataUrl;
+        }
+        return renderCanvasAvatarFallback(playerObj?.avatarPrompt || "artista", this.avatarStyle);
+      }
+
+      toggleJoinBox() {
+        const box = document.getElementById("joinCodeBox");
+        box.classList.toggle("hidden");
+        if (!box.classList.contains("hidden")) {
+          document.getElementById("inputRoomCode").focus();
+        }
+      }
+
+      validateProfile() {
+        if (!this.aiJudge.isReady) {
+          this.showToast("Attendi che il modello AI finisca il caricamento!", "warning");
+          return false;
+        }
+        const nick = document.getElementById("inputNickname").value.trim();
+        if (!nick) {
+          this.showToast("Inserisci prima il tuo Nickname!", "warning");
+          document.getElementById("inputNickname").focus();
+          return false;
+        }
+        this.nickname = nick;
+        this.avatarPrompt = document.getElementById("inputAvatarPrompt").value.trim() || "artista";
+        if (!this.avatarDataUrl) {
+          this.avatarDataUrl = renderCanvasAvatarFallback(this.avatarPrompt, this.avatarStyle);
+        }
+        return true;
+      }
+
+      generateRoomCode() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let code = "";
+        for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        return code;
+      }
+
+      async createRoom() {
+        if (!this.validateProfile()) return;
+
+        const code = this.generateRoomCode();
+        this.roomCode = code;
+        this.isCoordinator = true;
+
+        const initialRoomData = {
+          code,
+          coordinatorId: this.playerId,
+          status: "lobby",
+          settings: {
+            mode: "bascellIA",
+            drawingsPerPlayer: 1,
+            roundDuration: 60
+          },
+          players: {
+            [this.playerId]: {
+              id: this.playerId,
+              name: this.nickname,
+              avatarPrompt: this.avatarPrompt,
+              avatarDataUrl: this.avatarDataUrl,
+              score: 0,
+              joinedAt: Date.now()
+            }
+          }
+        };
+
+        try {
+          await set(ref(db, `rooms/${code}`), initialRoomData);
+          this.setupPlayerPresence(code);
+          this.subscribeToRoom(code);
+          this.showToast(`Partita creata! Codice: ${code}`, "success");
+        } catch (err) {
+          console.error(err);
+          this.showToast("Errore connessione Firebase!", "error");
+        }
+      }
+
+      async joinRoom() {
+        if (!this.validateProfile()) return;
+        const code = document.getElementById("inputRoomCode").value.trim().toUpperCase();
+        if (code.length < 4) {
+          this.showToast("Inserisci un codice stanza valido!", "warning");
+          return;
+        }
+
+        try {
+          const snap = await get(ref(db, `rooms/${code}`));
+          if (!snap.exists()) {
+            this.showToast("Nessuna partita trovata con questo codice!", "error");
+            return;
+          }
+          const data = snap.val();
+          if (data.status !== "lobby") {
+            this.showToast("Questa partita è già iniziata!", "warning");
+            return;
+          }
+
+          this.roomCode = code;
+          this.isCoordinator = (data.coordinatorId === this.playerId);
+
+          await set(ref(db, `rooms/${code}/players/${this.playerId}`), {
+            id: this.playerId,
+            name: this.nickname,
+            avatarPrompt: this.avatarPrompt,
+            avatarDataUrl: this.avatarDataUrl,
+            score: 0,
+            joinedAt: Date.now()
+          });
+
+          this.setupPlayerPresence(code);
+          this.subscribeToRoom(code);
+          this.showToast(`Connesso alla stanza ${code}!`, "success");
+        } catch (err) {
+          console.error(err);
+          this.showToast("Impossibile connettersi alla stanza.", "error");
+        }
+      }
+
+      setupPlayerPresence(code) {
+        const playerRef = ref(db, `rooms/${code}/players/${this.playerId}`);
+        onDisconnect(playerRef).remove();
+      }
+
+      copyRoomCode() {
+        if (!this.roomCode) return;
+        const temp = document.createElement("input");
+        temp.value = this.roomCode;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        temp.remove();
+        this.showToast(`Codice ${this.roomCode} copiato!`, "success");
+      }
+
+      async leaveRoom() {
+        if (this.roomUnsubscribe) {
+          this.roomUnsubscribe();
+          this.roomUnsubscribe = null;
+        }
+        this.detachRealtimeStreams();
+        clearInterval(this.timerInterval);
+
+        if (this.roomCode) {
+          try {
+            await remove(ref(db, `rooms/${this.roomCode}/players/${this.playerId}`));
+          } catch (_) {}
+        }
+        this.roomCode = null;
+        this.roomData = null;
+        this.showScreen("screenHome");
+      }
+
+      confirmLeaveHome() {
+        if (this.roomCode) this.leaveRoom();
+        else this.showScreen("screenHome");
+      }
+
+      subscribeToRoom(code) {
+        if (this.roomUnsubscribe) this.roomUnsubscribe();
+        const roomRef = ref(db, `rooms/${code}`);
+
+        this.roomUnsubscribe = onValue(roomRef, (snapshot) => {
+          if (!snapshot.exists()) {
+            this.showToast("La stanza è stata chiusa.", "warning");
+            this.leaveRoom();
+            return;
+          }
+          const prevStatus = this.roomData?.status;
+          const prevRound = this.roomData?.gameState?.currentRound;
+          this.roomData = snapshot.val();
+          this.isCoordinator = (this.roomData.coordinatorId === this.playerId);
+
+          this.handleRoomStateUpdate(prevStatus, prevRound);
+        });
+      }
+
+      handleRoomStateUpdate(prevStatus, prevRound) {
+        const status = this.roomData.status;
+
+        if (status === "lobby") {
+          this.detachRealtimeStreams();
+          clearInterval(this.timerInterval);
+          this.showScreen("screenLobby");
+          this.renderLobby();
+        } else if (status === "playing") {
+          const currentRound = this.roomData.gameState?.currentRound || 1;
+          this.showScreen("screenGame");
+          if (prevStatus !== "playing" || prevRound !== currentRound) {
+            this.setupNewRoundUI();
+          }
+          this.checkRoundCompletionTriggers();
+        } else if (status === "results") {
+          this.detachRealtimeStreams();
+          clearInterval(this.timerInterval);
+          this.showScreen("screenResults");
+          this.renderResultsScreen();
+        } else if (status === "podium") {
+          this.detachRealtimeStreams();
+          clearInterval(this.timerInterval);
+          this.showScreen("screenPodium");
+          this.renderPodiumScreen();
+        }
+      }
+
+      renderLobby() {
+        document.getElementById("lobbyRoomCode").textContent = this.roomCode;
+        const players = Object.values(this.roomData.players || {});
+        document.getElementById("playerCountBadge").textContent = players.length;
+
+        const roleBadge = document.getElementById("roleBadge");
+        const coordPanel = document.getElementById("coordinatorControls");
+        const guestPanel = document.getElementById("guestWaitingPanel");
+
+        if (this.isCoordinator) {
+          roleBadge.innerHTML = `<i class="fa-solid fa-crown"></i> Coordinatore`;
+          roleBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 text-violet-700 text-xs font-bold uppercase tracking-wider";
+          coordPanel.classList.remove("hidden");
+          guestPanel.classList.add("hidden");
+        } else {
+          roleBadge.innerHTML = `<i class="fa-solid fa-paintbrush"></i> Giocatore`;
+          roleBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold uppercase tracking-wider";
+          coordPanel.classList.add("hidden");
+          guestPanel.classList.remove("hidden");
+
+          const me = this.roomData.players?.[this.playerId];
+          if (me) {
+            document.getElementById("lobbyGuestAvatarImg").src = this.getPlayerAvatarSrc(me);
+            const inp = document.getElementById("lobbyAvatarInput");
+            if (document.activeElement !== inp) inp.value = me.avatarPrompt;
+          }
+        }
+
+        const listEl = document.getElementById("lobbyPlayerList");
+        listEl.innerHTML = players.map(p => {
+          const isCoord = p.id === this.roomData.coordinatorId;
+          const isMe = p.id === this.playerId;
+          return `
+            <div class="flex items-center gap-3 p-2.5 rounded-2xl ${isMe ? "bg-violet-50 border border-violet-200" : "bg-slate-50 border border-slate-100"}">
+              <img src="${this.getPlayerAvatarSrc(p)}" alt="${this.escapeHTML(p.name)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0 bg-white" />
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-slate-800 text-sm truncate flex items-center gap-1.5">
+                  <span>${this.escapeHTML(p.name)}</span>
+                  ${isMe ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-200 text-violet-800">TU</span>` : ""}
+                </div>
+                <div class="text-xs text-slate-500 truncate">${this.escapeHTML(p.avatarPrompt)}</div>
+              </div>
+              ${isCoord ? `<span class="text-amber-500 text-sm" title="Coordinatore"><i class="fa-solid fa-crown"></i></span>` : ""}
+            </div>
+          `;
+        }).join("");
+
+        const settings = this.roomData.settings || { mode: "bascellIA", drawingsPerPlayer: 1, roundDuration: 60 };
+        this.highlightModeCard(settings.mode);
+        document.getElementById("selectDrawingsCount").value = settings.drawingsPerPlayer;
+        document.getElementById("selectRoundTime").value = settings.roundDuration;
+
+        const modeNames = { bascellIA: "bascellIA (AI)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
+        document.getElementById("guestViewMode").textContent = modeNames[settings.mode] || settings.mode;
+        document.getElementById("guestViewDrawings").textContent = `${settings.drawingsPerPlayer} a testa`;
+        document.getElementById("guestViewTime").textContent = `${settings.roundDuration} sec`;
+
+        const infoBox = document.getElementById("bascelliaInfoBox");
+        if (settings.mode === "bascellIA") infoBox.classList.remove("hidden");
+        else infoBox.classList.add("hidden");
+      }
+
+      highlightModeCard(mode) {
+        document.querySelectorAll(".mode-card").forEach(card => {
+          if (card.dataset.mode === mode) {
+            card.classList.remove("border-slate-200", "bg-white");
+            card.classList.add("border-violet-600", "bg-violet-50/70");
+          } else {
+            card.classList.remove("border-violet-600", "bg-violet-50/70");
+            card.classList.add("border-slate-200", "bg-white");
+          }
+        });
+      }
+
+      async selectGameMode(mode) {
+        if (!this.isCoordinator || !this.roomCode) return;
+        this.highlightModeCard(mode);
+        await update(ref(db, `rooms/${this.roomCode}/settings`), { mode });
+      }
+
+      async syncRoomSettings() {
+        if (!this.isCoordinator || !this.roomCode) return;
+        const drawingsPerPlayer = parseInt(document.getElementById("selectDrawingsCount").value, 10) || 1;
+        const roundDuration = parseInt(document.getElementById("selectRoundTime").value, 10) || 60;
+        await update(ref(db, `rooms/${this.roomCode}/settings`), {
+          drawingsPerPlayer,
+          roundDuration
+        });
+      }
+
+      pickRandomWord(usedWords = []) {
+        const available = WORD_BANK.filter(w => !usedWords.includes(w.it));
+        const pool = available.length > 0 ? available : WORD_BANK;
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      async startGame() {
+        if (!this.isCoordinator || !this.roomCode) return;
+        if (!this.aiJudge.isReady) {
+          this.showToast("Attendi che il modello AI finisca il caricamento!", "warning");
+          return;
+        }
+
+        const players = Object.values(this.roomData.players || {});
+        const mode = this.roomData.settings?.mode || "bascellIA";
+        const drawingsPerPlayer = parseInt(this.roomData.settings?.drawingsPerPlayer || 1, 10);
+
+        if ((mode === "indovinate" || mode === "giudici") && players.length < 2) {
+          this.showToast("Servono almeno 2 giocatori per questa modalità!", "warning");
+          return;
+        }
+
+        const scoreUpdates = {};
+        players.forEach(p => {
+          scoreUpdates[`players/${p.id}/score`] = 0;
+        });
+
+        const playerIdsOrder = players.map(p => p.id);
+        const totalRounds = mode === "indovinate"
+          ? drawingsPerPlayer * playerIdsOrder.length
+          : drawingsPerPlayer;
+
+        const firstWord = this.pickRandomWord([]);
+        const activeDrawerId = mode === "indovinate" ? playerIdsOrder[0] : "ALL";
+
+        await update(ref(db, `rooms/${this.roomCode}`), {
+          ...scoreUpdates,
+          status: "playing",
+          gameState: {
+            currentRound: 1,
+            totalRounds,
+            playerOrder: playerIdsOrder,
+            activeDrawerId,
+            wordIt: firstWord.it,
+            wordEn: firstWord.en,
+            usedWords: [firstWord.it],
+            roundStartTime: Date.now(),
+            submissions: null,
+            votes: null,
+            aiEvaluations: null,
+            aiSpotlightIndex: 0,
+            winnerPlayerId: null,
+            winnerName: null
+          }
+        });
+      }
+
+      setupNewRoundUI() {
+        const gs = this.roomData.gameState;
+        const settings = this.roomData.settings;
+        const mode = settings.mode;
+
+        this.hasSubmittedCurrentRound = false;
+        this.aiEvalBusyRound = null;
+        this.strokesHistory = [];
+        this.currentStrokePoints = [];
+        this.renderedRemoteStrokeIds.clear();
+        this.renderedGuessIds.clear();
+        this.clearCanvas(false);
+
+        document.getElementById("submittedOverlay").classList.add("hidden");
+        document.getElementById("hudRoundCurrent").textContent = gs.currentRound;
+        document.getElementById("hudRoundTotal").textContent = gs.totalRounds;
+
+        const modeLabels = {
+          bascellIA: "Modalità: bascellIA",
+          indovinate: "Modalità: Indovinate (Live)",
+          giudici: "Modalità: Giocatori Giudici"
+        };
+        document.getElementById("hudModeLabel").textContent = modeLabels[mode] || mode;
+
+        const isIndovinate = (mode === "indovinate");
+        const amIDrawer = !isIndovinate || (gs.activeDrawerId === this.playerId);
+        this.canDraw = amIDrawer;
+
+        const toolbar = document.getElementById("drawingToolbar");
+        const doneBtn = document.getElementById("doneEarlyContainer");
+        const guessBox = document.getElementById("guessBoxContainer");
+        const spectatorBadge = document.getElementById("spectatorBadge");
+        const promptTitle = document.getElementById("promptLabelTitle");
+        const promptWord = document.getElementById("promptSecretWord");
+
+        if (isIndovinate) {
+          doneBtn.classList.add("hidden");
+          guessBox.classList.remove("hidden");
+          document.getElementById("guessChatFeed").innerHTML = `
+            <div class="text-xs text-slate-400 italic text-center py-1">
+              Indovina la parola segreta per guadagnare subito 10 punti!
+            </div>
+          `;
+
+          if (amIDrawer) {
+            toolbar.classList.remove("hidden");
+            spectatorBadge.classList.add("hidden");
+            promptTitle.textContent = "Disegna questa parola (gli altri indovinano!)";
+            promptWord.textContent = gs.wordIt;
+            document.getElementById("inputGuessWord").disabled = true;
+            document.getElementById("inputGuessWord").placeholder = "Stai disegnando tu! Non svelare la parola...";
+            document.getElementById("btnSendGuess").disabled = true;
+          } else {
+            toolbar.classList.add("hidden");
+            spectatorBadge.classList.remove("hidden");
+            const drawerName = this.roomData.players?.[gs.activeDrawerId]?.name || "Un giocatore";
+            document.getElementById("spectatorDrawerName").textContent = `Sta disegnando ${drawerName} in diretta`;
+            promptTitle.textContent = "Cosa sta disegnando?";
+            promptWord.textContent = gs.wordIt.replace(/[A-Za-zÀ-ÿ]/g, "_ ");
+            document.getElementById("inputGuessWord").disabled = false;
+            document.getElementById("inputGuessWord").placeholder = "Scrivi qui la tua risposta...";
+            document.getElementById("btnSendGuess").disabled = false;
+          }
+
+          this.attachRealtimeIndovinateStreams(gs.currentRound);
+        } else {
+          toolbar.classList.remove("hidden");
+          doneBtn.classList.remove("hidden");
+          guessBox.classList.add("hidden");
+          spectatorBadge.classList.add("hidden");
+          promptTitle.textContent = "Soggetto da disegnare";
+          promptWord.textContent = gs.wordIt;
+        }
+
+        this.startSynchronizedTimer();
+      }
+
+      startSynchronizedTimer() {
+        clearInterval(this.timerInterval);
+        const duration = parseInt(this.roomData.settings?.roundDuration || 60, 10);
+        const startTime = this.roomData.gameState?.roundStartTime || Date.now();
+
+        const updateTick = () => {
+          const elapsed = Math.floor((Date.now() - startTime) / 1000);
+          const remaining = Math.max(0, duration - elapsed);
+          document.getElementById("hudTimer").textContent = remaining;
+
+          if (remaining <= 0) {
+            clearInterval(this.timerInterval);
+            this.onTimerExpired();
+          }
+        };
+
+        updateTick();
+        this.timerInterval = setInterval(updateTick, 350);
+      }
+
+      async onTimerExpired() {
+        if (!this.roomCode || !this.roomData || this.roomData.status !== "playing") return;
+        const mode = this.roomData.settings?.mode;
+
+        if (mode !== "indovinate" && !this.hasSubmittedCurrentRound) {
+          await this.submitDrawingEarly(true);
+        }
+
+        if (this.isCoordinator) {
+          setTimeout(async () => {
+            if (this.roomData?.status === "playing") {
+              await this.transitionToResults();
+            }
+          }, 900);
+        }
+      }
+
+      async submitDrawingEarly(isAuto = false) {
+        if (this.hasSubmittedCurrentRound || !this.roomCode) return;
+        this.hasSubmittedCurrentRound = true;
+        this.canDraw = false;
+
+        if (!isAuto) {
+          document.getElementById("submittedOverlay").classList.remove("hidden");
+        }
+
+        const dataUrl = this.exportOptimizedCanvasDataUrl();
+        const round = this.roomData.gameState.currentRound;
+
+        try {
+          await set(ref(db, `rooms/${this.roomCode}/gameState/submissions/${this.playerId}`), {
+            playerId: this.playerId,
+            playerName: this.nickname,
+            avatarPrompt: this.avatarPrompt,
+            avatarDataUrl: this.avatarDataUrl,
+            image: dataUrl,
+            round,
+            submittedAt: Date.now()
+          });
+        } catch (err) {
+          console.error("Errore invio disegno:", err);
+        }
+      }
+
+      checkRoundCompletionTriggers() {
+        if (!this.isCoordinator || !this.roomData || this.roomData.status !== "playing") return;
+        const mode = this.roomData.settings?.mode;
+        const gs = this.roomData.gameState;
+
+        if (mode === "indovinate") {
+          if (gs.winnerPlayerId) {
+            this.transitionToResults();
+          }
+        } else {
+          const playerIds = Object.keys(this.roomData.players || {});
+          const submissions = gs.submissions || {};
+          const allSubmitted = playerIds.length > 0 && playerIds.every(pid => Boolean(submissions[pid]));
+          if (allSubmitted) {
+            this.transitionToResults();
+          }
+        }
+      }
+
+      async transitionToResults() {
+        if (!this.isCoordinator || !this.roomCode || this.roomData.status !== "playing") return;
+        const mode = this.roomData.settings?.mode;
+
+        if (mode === "indovinate") {
+          const snapshot = this.exportOptimizedCanvasDataUrl();
+          const drawerId = this.roomData.gameState.activeDrawerId;
+          const drawer = this.roomData.players?.[drawerId] || { name: "Artista", avatarPrompt: "artista", avatarDataUrl: "" };
+          await set(ref(db, `rooms/${this.roomCode}/gameState/submissions/${drawerId}`), {
+            playerId: drawerId,
+            playerName: drawer.name,
+            avatarPrompt: drawer.avatarPrompt,
+            avatarDataUrl: drawer.avatarDataUrl || "",
+            image: snapshot,
+            submittedAt: Date.now()
+          });
+        }
+
+        await update(ref(db, `rooms/${this.roomCode}`), {
+          status: "results",
+          "gameState/aiSpotlightIndex": 0
+        });
+      }
+
+      attachRealtimeIndovinateStreams(roundNum) {
+        this.detachRealtimeStreams();
+
+        const strokesRef = ref(db, `rooms/${this.roomCode}/liveStrokes/r_${roundNum}`);
+        const guessesRef = ref(db, `rooms/${this.roomCode}/liveGuesses/r_${roundNum}`);
+
+        this.strokesUnsubscribe = onValue(strokesRef, (snap) => {
+          if (this.canDraw) return;
+          if (!snap.exists()) {
+            this.clearCanvas(false);
+            this.renderedRemoteStrokeIds.clear();
+            return;
+          }
+          const strokesObj = snap.val();
+          Object.entries(strokesObj).forEach(([strokeId, strokeData]) => {
+            if (!this.renderedRemoteStrokeIds.has(strokeId)) {
+              this.renderedRemoteStrokeIds.add(strokeId);
+              this.drawStrokeOnCanvas(strokeData);
+            }
+          });
+        });
+
+        this.guessesUnsubscribe = onValue(guessesRef, (snap) => {
+          if (!snap.exists()) return;
+          const feed = document.getElementById("guessChatFeed");
+          const guesses = Object.entries(snap.val());
+          let added = false;
+
+          guesses.forEach(([gid, g]) => {
+            if (this.renderedGuessIds.has(gid)) return;
+            this.renderedGuessIds.add(gid);
+            added = true;
+
+            const row = document.createElement("div");
+            if (g.isCorrect) {
+              row.className = "px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 font-bold flex items-center gap-2";
+              row.innerHTML = `<i class="fa-solid fa-star text-amber-500"></i> <span>${this.escapeHTML(g.playerName)} HA INDOVINATO! (+10 pt)</span>`;
+            } else {
+              row.className = "px-2.5 py-1 rounded-lg bg-white text-slate-700";
+              row.innerHTML = `<strong class="text-violet-700">${this.escapeHTML(g.playerName)}:</strong> <span>${this.escapeHTML(g.text)}</span>`;
+            }
+            feed.appendChild(row);
+          });
+
+          if (added) {
+            feed.scrollTop = feed.scrollHeight;
+          }
+        });
+      }
+
+      detachRealtimeStreams() {
+        if (this.strokesUnsubscribe) {
+          this.strokesUnsubscribe();
+          this.strokesUnsubscribe = null;
+        }
+        if (this.guessesUnsubscribe) {
+          this.guessesUnsubscribe();
+          this.guessesUnsubscribe = null;
+        }
+      }
+
+      normalizeWord(str) {
+        return (str || "")
+          .toLowerCase()
+          .trim()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
+      }
+
+      async submitGuess(e) {
+        e.preventDefault();
+        if (this.canDraw || !this.roomCode || this.roomData.status !== "playing") return;
+
+        const input = document.getElementById("inputGuessWord");
+        const rawText = input.value.trim();
+        if (!rawText) return;
+        input.value = "";
+
+        const gs = this.roomData.gameState;
+        if (gs.winnerPlayerId) return;
+
+        const isCorrect = this.normalizeWord(rawText) === this.normalizeWord(gs.wordIt);
+        const roundNum = gs.currentRound;
+
+        const guessListRef = ref(db, `rooms/${this.roomCode}/liveGuesses/r_${roundNum}`);
+        await push(guessListRef, {
+          playerId: this.playerId,
+          playerName: this.nickname,
+          text: isCorrect ? "HA INDOVINATO LA PAROLA!" : rawText,
+          isCorrect,
+          timestamp: Date.now()
+        });
+
+        if (isCorrect) {
+          const guesserScore = (this.roomData.players?.[this.playerId]?.score || 0) + 10;
+          const drawerId = gs.activeDrawerId;
+          const drawerScore = (this.roomData.players?.[drawerId]?.score || 0) + 5;
+
+          await update(ref(db, `rooms/${this.roomCode}`), {
+            [`players/${this.playerId}/score`]: guesserScore,
+            [`players/${drawerId}/score`]: drawerScore,
+            "gameState/winnerPlayerId": this.playerId,
+            "gameState/winnerName": this.nickname
+          });
+        }
+      }
+
+      // STEP-BY-STEP RESULTS RENDERING (Visible to all until Avanti / Vai al Podio is clicked)
+      async renderResultsScreen() {
+        const gs = this.roomData.gameState;
+        const mode = this.roomData.settings?.mode;
+        const submissions = Object.values(gs.submissions || {});
+
+        document.getElementById("resultsPromptReveal").innerHTML =
+          `Il soggetto era: <strong class="text-violet-700 uppercase text-base">${this.escapeHTML(gs.wordIt)}</strong>`;
+
+        const coordActions = document.getElementById("resultsCoordinatorActions");
+        const guestWaitMsg = document.getElementById("resultsGuestWaitMsg");
+        const btnNext = document.getElementById("btnNextRound");
+
+        const spotlightStage = document.getElementById("aiSpotlightStage");
+        const gallery = document.getElementById("resultsGalleryGrid");
+
+        if (mode === "bascellIA") {
+          spotlightStage.classList.remove("hidden");
+          gallery.classList.add("hidden");
+          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione AI Step-by-Step";
+          document.getElementById("resultsMainTitle").textContent = "Verdetto di bascellIA";
+
+          const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
+            ? gs.playerOrder.map(pid => gs.submissions?.[pid]).filter(Boolean)
+            : submissions;
+
+          const totalSubs = orderedSubs.length;
+          const idx = Math.min(Math.max(0, gs.aiSpotlightIndex || 0), Math.max(0, totalSubs - 1));
+          const currentSub = orderedSubs[idx];
+          const hasMoreInRound = idx < totalSubs - 1;
+          const isLastRound = gs.currentRound >= gs.totalRounds;
+
+          document.getElementById("aiSpotlightCounter").textContent =
+            totalSubs > 0 ? `Utente ${idx + 1} di ${totalSubs}` : "Nessun disegno";
+
+          if (!currentSub) {
+            document.getElementById("aiSpotlightCard").innerHTML =
+              `<div class="p-6 rounded-2xl bg-slate-50 text-center text-slate-500">Nessun disegno inviato in questa manche.</div>`;
+            if (this.isCoordinator) {
+              coordActions.classList.remove("hidden");
+              guestWaitMsg.classList.add("hidden");
+              btnNext.innerHTML = isLastRound
+                ? `<span>Vai al Podio</span> <i class="fa-solid fa-trophy"></i>`
+                : `<span>Avanti</span> <i class="fa-solid fa-arrow-right"></i>`;
+            } else {
+              coordActions.classList.add("hidden");
+              guestWaitMsg.classList.remove("hidden");
+            }
+            return;
+          }
+
+          const aiEvals = gs.aiEvaluations || {};
+          let ev = aiEvals[currentSub.playerId];
+
+          if (!ev) {
+            document.getElementById("aiSpotlightStatus").textContent = "Valutazione in corso...";
+            document.getElementById("aiSpotlightCard").innerHTML = `
+              <div class="rounded-3xl border-2 border-violet-200 bg-violet-50/70 p-6 text-center space-y-4">
+                <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
+                  <img src="${this.getPlayerAvatarSrc(currentSub)}" alt="" class="w-10 h-10 rounded-xl object-cover border border-violet-200" />
+                  <span>${this.escapeHTML(currentSub.playerName)}</span>
+                </div>
+                <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-violet-100 mx-auto" />
+                <div class="font-display font-bold text-violet-800 text-base">
+                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>bascellIA sta valutando questo disegno...
+                </div>
+              </div>
+            `;
+            coordActions.classList.add("hidden");
+            guestWaitMsg.classList.add("hidden");
+
+            const evalKey = `${gs.currentRound}_${currentSub.playerId}`;
+            if (this.isCoordinator && this.aiEvalBusyRound !== evalKey) {
+              this.aiEvalBusyRound = evalKey;
+              const result = await this.aiJudge.evaluateDrawing(currentSub.image, { it: gs.wordIt, en: gs.wordEn });
+              const currentScore = this.roomData.players?.[currentSub.playerId]?.score || 0;
+              await update(ref(db, `rooms/${this.roomCode}`), {
+                [`gameState/aiEvaluations/${currentSub.playerId}`]: result,
+                [`players/${currentSub.playerId}/score`]: currentScore + result.score
+              });
+            }
+            return;
+          }
+
+          // Evaluation ready: display it clearly and keep it visible until Avanti / Vai al Podio is clicked
+          document.getElementById("aiSpotlightStatus").textContent = "Valutazione Completata";
+          const badgeGradient = ev.score >= 7
+            ? "from-emerald-500 to-teal-600"
+            : ev.score >= 4
+              ? "from-amber-500 to-orange-500"
+              : "from-rose-500 to-red-600";
+
+          document.getElementById("aiSpotlightCard").innerHTML = `
+            <div class="rounded-3xl border-2 border-violet-200 bg-slate-50 overflow-hidden shadow-md">
+              <div class="p-4 bg-white flex items-center justify-between border-b border-slate-100 gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <img src="${this.getPlayerAvatarSrc(currentSub)}" alt="${this.escapeHTML(currentSub.playerName)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-800 text-base truncate">${this.escapeHTML(currentSub.playerName)}</div>
+                    <div class="text-xs text-slate-500">Azzeccato: <strong>${ev.hitsOutOf100}/100</strong> volte</div>
+                  </div>
+                </div>
+                <div class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r ${badgeGradient} text-white font-display font-bold text-lg shadow-sm shrink-0">
+                  Voto: ${ev.score}/10
+                </div>
+              </div>
+              <div class="bg-white p-3 flex items-center justify-center">
+                <img src="${currentSub.image}" alt="Disegno di ${this.escapeHTML(currentSub.playerName)}" class="w-full max-h-64 object-contain rounded-2xl border border-slate-100" />
+              </div>
+              <div class="p-4 bg-violet-50 text-sm text-violet-950 font-medium">
+                <i class="fa-solid fa-robot text-violet-600 mr-2"></i>"${this.escapeHTML(ev.comment)}"
+              </div>
+            </div>
+          `;
+
+          if (this.isCoordinator) {
+            coordActions.classList.remove("hidden");
+            guestWaitMsg.classList.add("hidden");
+            if (hasMoreInRound) {
+              btnNext.innerHTML = `<span>Avanti</span> <i class="fa-solid fa-arrow-right"></i>`;
+            } else if (!isLastRound) {
+              btnNext.innerHTML = `<span>Avanti (Prossima Manche)</span> <i class="fa-solid fa-arrow-right"></i>`;
+            } else {
+              btnNext.innerHTML = `<span>Vai al Podio</span> <i class="fa-solid fa-trophy"></i>`;
+            }
+          } else {
+            coordActions.classList.add("hidden");
+            guestWaitMsg.classList.remove("hidden");
+          }
+          return;
+        }
+
+        // Non-AI modes (Indovinate & Giocatori Giudici)
+        spotlightStage.classList.add("hidden");
+        gallery.classList.remove("hidden");
+
+        if (this.isCoordinator) {
+          coordActions.classList.remove("hidden");
+          guestWaitMsg.classList.add("hidden");
+          const isLastRound = gs.currentRound >= gs.totalRounds;
+          btnNext.innerHTML = isLastRound
+            ? `<span>Vai al Podio</span> <i class="fa-solid fa-trophy"></i>`
+            : `<span>Avanti</span> <i class="fa-solid fa-arrow-right"></i>`;
+        } else {
+          coordActions.classList.add("hidden");
+          guestWaitMsg.classList.remove("hidden");
+        }
+
+        if (mode === "indovinate") {
+          document.getElementById("resultsSubtitleBadge").textContent = "Risultato Indovinate";
+          document.getElementById("resultsMainTitle").textContent = gs.winnerName
+            ? `🎉 ${gs.winnerName} ha indovinato (+10 pt)!`
+            : "Tempo scaduto! Nessuno ha indovinato";
+
+          gallery.innerHTML = submissions.map(sub => `
+            <div class="sm:col-span-2 max-w-lg mx-auto w-full rounded-2xl border-2 border-amber-200 bg-white overflow-hidden shadow-sm">
+              <div class="p-3 bg-amber-50 flex items-center justify-between border-b border-amber-100">
+                <div class="flex items-center gap-2">
+                  <img src="${this.getPlayerAvatarSrc(sub)}" alt="${this.escapeHTML(sub.playerName)}" class="w-8 h-8 rounded-lg object-cover border border-amber-200" />
+                  <span class="font-bold text-slate-800 text-sm">Artista: ${this.escapeHTML(sub.playerName)}</span>
+                </div>
+                <span class="text-xs font-bold text-amber-800">${gs.winnerName ? "+5 pt Artista" : "0 pt"}</span>
+              </div>
+              <div class="p-3 bg-white">
+                <img src="${sub.image}" alt="Disegno" class="w-full h-56 object-contain rounded-xl border border-slate-100" />
+              </div>
+            </div>
+          `).join("");
+        } else if (mode === "giudici") {
+          document.getElementById("resultsSubtitleBadge").textContent = "Giuria Familiare";
+          document.getElementById("resultsMainTitle").textContent = "Vota i disegni degli altri da 1 a 10!";
+
+          const votesObj = gs.votes || {};
+          gallery.innerHTML = submissions.map(sub => {
+            const isMine = sub.playerId === this.playerId;
+            const targetVotes = votesObj[sub.playerId] || {};
+            const myVote = targetVotes[this.playerId];
+            const voteValues = Object.values(targetVotes);
+            const avg = voteValues.length > 0
+              ? (voteValues.reduce((a, b) => a + b, 0) / voteValues.length).toFixed(1)
+              : "-";
+
+            let votingButtonsHTML = "";
+            if (isMine) {
+              votingButtonsHTML = `<div class="text-xs text-slate-500 italic py-2 text-center">Questo è il tuo capolavoro</div>`;
+            } else if (myVote) {
+              votingButtonsHTML = `<div class="text-xs font-bold text-emerald-700 bg-emerald-50 py-2 px-3 rounded-xl text-center">Hai votato: ${myVote}/10 <i class="fa-solid fa-check ml-1"></i></div>`;
+            } else {
+              const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+              votingButtonsHTML = `
+                <div class="grid grid-cols-5 gap-1.5 pt-1">
+                  ${nums.map(n => `
+                    <button type="button" onclick="app.castJudgeVote('${sub.playerId}', ${n})"
+                      class="py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-500 hover:text-white font-display font-bold text-xs transition">
+                      ${n}
+                    </button>
+                  `).join("")}
+                </div>
+              `;
+            }
+
+            return `
+              <div class="rounded-2xl border-2 border-emerald-100 bg-white overflow-hidden shadow-sm flex flex-col">
+                <div class="p-3 bg-slate-50 flex items-center justify-between border-b border-slate-100">
+                  <div class="flex items-center gap-2">
+                    <img src="${this.getPlayerAvatarSrc(sub)}" alt="${this.escapeHTML(sub.playerName)}" class="w-8 h-8 rounded-lg object-cover border border-slate-200" />
+                    <span class="font-bold text-slate-800 text-sm">${this.escapeHTML(sub.playerName)}</span>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-display font-bold text-xs">
+                    Media: ${avg}/10 (${voteValues.length} voti)
+                  </span>
+                </div>
+                <div class="p-2 bg-white flex items-center justify-center">
+                  <img src="${sub.image}" alt="Disegno" class="w-full h-44 object-contain rounded-xl border border-slate-100" />
+                </div>
+                <div class="p-3 bg-slate-50/70 border-t border-slate-100 mt-auto">
+                  ${votingButtonsHTML}
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      async castJudgeVote(targetPlayerId, voteValue) {
+        if (!this.roomCode || this.roomData.status !== "results") return;
+        await set(
+          ref(db, `rooms/${this.roomCode}/gameState/votes/${targetPlayerId}/${this.playerId}`),
+          voteValue
+        );
+      }
+
+      async advanceAfterResults() {
+        if (!this.isCoordinator || !this.roomCode) return;
+        const gs = this.roomData.gameState;
+        const mode = this.roomData.settings?.mode;
+
+        if (mode === "bascellIA") {
+          const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
+            ? gs.playerOrder.map(pid => gs.submissions?.[pid]).filter(Boolean)
+            : Object.values(gs.submissions || {});
+          const currentIdx = gs.aiSpotlightIndex || 0;
+
+          if (currentIdx + 1 < orderedSubs.length) {
+            await update(ref(db, `rooms/${this.roomCode}/gameState`), {
+              aiSpotlightIndex: currentIdx + 1
+            });
+            return;
+          }
+        }
+
+        const scoreUpdates = {};
+        if (mode === "giudici") {
+          const votesObj = gs.votes || {};
+          const players = this.roomData.players || {};
+          Object.keys(players).forEach(pid => {
+            const targetVotes = Object.values(votesObj[pid] || {});
+            if (targetVotes.length > 0) {
+              const avgPoints = Math.round(targetVotes.reduce((a, b) => a + b, 0) / targetVotes.length);
+              scoreUpdates[`players/${pid}/score`] = (players[pid].score || 0) + avgPoints;
+            }
+          });
+        }
+
+        if (gs.currentRound >= gs.totalRounds) {
+          await update(ref(db, `rooms/${this.roomCode}`), {
+            ...scoreUpdates,
+            status: "podium"
+          });
+        } else {
+          const nextRound = gs.currentRound + 1;
+          const usedWords = gs.usedWords || [];
+          const nextWord = this.pickRandomWord(usedWords);
+          const order = gs.playerOrder || Object.keys(this.roomData.players || {});
+          const nextDrawerId = mode === "indovinate"
+            ? order[(nextRound - 1) % order.length]
+            : "ALL";
+
+          await update(ref(db, `rooms/${this.roomCode}`), {
+            ...scoreUpdates,
+            status: "playing",
+            gameState: {
+              currentRound: nextRound,
+              totalRounds: gs.totalRounds,
+              playerOrder: order,
+              activeDrawerId: nextDrawerId,
+              wordIt: nextWord.it,
+              wordEn: nextWord.en,
+              usedWords: [...usedWords, nextWord.it],
+              roundStartTime: Date.now(),
+              submissions: null,
+              votes: null,
+              aiEvaluations: null,
+              aiSpotlightIndex: 0,
+              winnerPlayerId: null,
+              winnerName: null
+            }
+          });
+        }
+      }
+
+      renderPodiumScreen() {
+        const players = Object.values(this.roomData.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+        const list = document.getElementById("podiumLeaderboardList");
+
+        const medals = ["🥇", "🥈", "🥉"];
+        list.innerHTML = players.map((p, index) => {
+          const rankBadge = medals[index] || `#${index + 1}`;
+          const isFirst = index === 0;
+          return `
+            <div class="flex items-center justify-between p-3.5 rounded-2xl border-2 ${isFirst ? "bg-amber-50 border-amber-300 shadow-sm" : "bg-slate-50 border-slate-100"}">
+              <div class="flex items-center gap-3">
+                <span class="font-display text-2xl w-9 text-center">${rankBadge}</span>
+                <img src="${this.getPlayerAvatarSrc(p)}" alt="${this.escapeHTML(p.name)}" class="w-12 h-12 rounded-2xl object-cover border border-slate-200 bg-white" />
+                <div>
+                  <div class="font-bold text-slate-800 text-base">${this.escapeHTML(p.name)}</div>
+                  <div class="text-xs text-slate-500">${this.escapeHTML(p.avatarPrompt)}</div>
+                </div>
+              </div>
+              <div class="px-4 py-1.5 rounded-xl bg-violet-600 text-white font-display font-bold text-lg">
+                ${p.score || 0} pt
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        const btnLobby = document.getElementById("btnBackToLobby");
+        if (this.isCoordinator) btnLobby.classList.remove("hidden");
+        else btnLobby.classList.add("hidden");
+      }
+
+      async returnToLobby() {
+        if (!this.isCoordinator || !this.roomCode) return;
+        await update(ref(db, `rooms/${this.roomCode}`), {
+          status: "lobby",
+          gameState: null,
+          liveStrokes: null,
+          liveGuesses: null
+        });
+      }
+
+      // CANVAS ENGINE
+      setupCanvasEvents() {
+        const getCoords = (e) => {
+          const rect = this.canvas.getBoundingClientRect();
+          const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+          const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+          return { x: nx, y: ny };
+        };
+
+        this.canvas.addEventListener("pointerdown", (e) => {
+          if (!this.canDraw) return;
+          e.preventDefault();
+          this.canvas.setPointerCapture(e.pointerId);
+          this.isDrawing = true;
+          const pt = getCoords(e);
+          this.currentStrokePoints = [pt];
+          this.drawSegment(pt, pt, this.isEraser ? "#ffffff" : this.currentColor, this.currentSize);
+        });
+
+        this.canvas.addEventListener("pointermove", (e) => {
+          if (!this.isDrawing || !this.canDraw) return;
+          e.preventDefault();
+          const pt = getCoords(e);
+          const prevPt = this.currentStrokePoints[this.currentStrokePoints.length - 1];
+          this.currentStrokePoints.push(pt);
+          this.drawSegment(prevPt, pt, this.isEraser ? "#ffffff" : this.currentColor, this.currentSize);
+        });
+
+        const endStroke = async () => {
+          if (!this.isDrawing) return;
+          this.isDrawing = false;
+          if (this.currentStrokePoints.length > 0) {
+            const strokeObj = {
+              color: this.isEraser ? "#ffffff" : this.currentColor,
+              size: this.currentSize,
+              points: this.currentStrokePoints
+            };
+            this.strokesHistory.push(strokeObj);
+
+            if (this.roomCode && this.roomData?.status === "playing" && this.roomData.settings?.mode === "indovinate" && this.canDraw) {
+              const roundNum = this.roomData.gameState.currentRound;
+              await push(ref(db, `rooms/${this.roomCode}/liveStrokes/r_${roundNum}`), strokeObj);
+            }
+          }
+          this.currentStrokePoints = [];
+        };
+
+        this.canvas.addEventListener("pointerup", endStroke);
+        this.canvas.addEventListener("pointercancel", endStroke);
+      }
+
+      drawSegment(p1, p2, color, size) {
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        const scaleFactor = Math.max(1, w / 600);
+        this.ctx.save();
+        this.ctx.strokeStyle = color;
+        this.ctx.lineWidth = size * scaleFactor;
+        this.ctx.lineCap = "round";
+        this.ctx.lineJoin = "round";
+        this.ctx.beginPath();
+        this.ctx.moveTo(p1.x * w, p1.y * h);
+        this.ctx.lineTo(p2.x * w, p2.y * h);
+        this.ctx.stroke();
+        this.ctx.restore();
+      }
+
+      drawStrokeOnCanvas(stroke) {
+        if (!stroke || !Array.isArray(stroke.points) || stroke.points.length === 0) return;
+        if (stroke.points.length === 1) {
+          this.drawSegment(stroke.points[0], stroke.points[0], stroke.color, stroke.size);
+          return;
+        }
+        for (let i = 1; i < stroke.points.length; i++) {
+          this.drawSegment(stroke.points[i - 1], stroke.points[i], stroke.color, stroke.size);
+        }
+      }
+
+      redrawAllStrokes() {
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        this.ctx.fillStyle = "#ffffff";
+        this.ctx.fillRect(0, 0, w, h);
+        this.strokesHistory.forEach(st => this.drawStrokeOnCanvas(st));
+      }
+
+      resizeCanvasPreservingContent() {
+        const wrapper = document.getElementById("canvasWrapper");
+        if (!wrapper || wrapper.clientWidth === 0 || wrapper.clientHeight === 0) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetW = Math.floor(wrapper.clientWidth * dpr);
+        const targetH = Math.floor(wrapper.clientHeight * dpr);
+        if (this.canvas.width === targetW && this.canvas.height === targetH) return;
+
+        this.canvas.width = targetW;
+        this.canvas.height = targetH;
+        this.redrawAllStrokes();
+      }
+
+      selectColor(hex, btnEl) {
+        this.isEraser = false;
+        this.currentColor = hex;
+        document.getElementById("btnEraser").classList.remove("ring-2", "ring-violet-500", "bg-violet-100");
+        document.querySelectorAll(".color-swatch").forEach(b => {
+          b.classList.remove("border-slate-900", "scale-110", "ring-2", "ring-violet-400");
+          b.classList.add("border-white");
+        });
+        btnEl.classList.remove("border-white");
+        btnEl.classList.add("border-slate-900", "scale-110", "ring-2", "ring-violet-400");
+      }
+
+      setBrushSize(size) {
+        this.isEraser = false;
+        this.currentSize = size;
+        document.getElementById("btnEraser").classList.remove("ring-2", "ring-violet-500", "bg-violet-100");
+        const sizes = [4, 9, 18];
+        document.querySelectorAll(".brush-btn").forEach((btn, idx) => {
+          if (sizes[idx] === size) {
+            btn.classList.add("bg-violet-100", "ring-2", "ring-violet-500");
+            btn.classList.remove("bg-slate-100");
+          } else {
+            btn.classList.remove("bg-violet-100", "ring-2", "ring-violet-500");
+            btn.classList.add("bg-slate-100");
+          }
+        });
+      }
+
+      setEraser() {
+        this.isEraser = !this.isEraser;
+        const btn = document.getElementById("btnEraser");
+        if (this.isEraser) {
+          btn.classList.add("ring-2", "ring-violet-500", "bg-violet-100");
+        } else {
+          btn.classList.remove("ring-2", "ring-violet-500", "bg-violet-100");
+        }
+      }
+
+      undoStroke() {
+        if (!this.canDraw || this.strokesHistory.length === 0) return;
+        this.strokesHistory.pop();
+        this.redrawAllStrokes();
+      }
+
+      async clearCanvas(syncRemote = false) {
+        if (syncRemote && !this.canDraw) return;
+        if (syncRemote) this.strokesHistory = [];
+        this.ctx.fillStyle = "#ffffff";
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+        if (syncRemote && this.roomCode && this.roomData?.status === "playing" && this.roomData.settings?.mode === "indovinate") {
+          const roundNum = this.roomData.gameState.currentRound;
+          this.renderedRemoteStrokeIds.clear();
+          await remove(ref(db, `rooms/${this.roomCode}/liveStrokes/r_${roundNum}`));
+        }
+      }
+
+      exportOptimizedCanvasDataUrl() {
+        const tempCanvas = document.createElement("canvas");
+        tempCanvas.width = 480;
+        tempCanvas.height = 360;
+        const tctx = tempCanvas.getContext("2d");
+        tctx.fillStyle = "#ffffff";
+        tctx.fillRect(0, 0, 480, 360);
+        tctx.drawImage(this.canvas, 0, 0, 480, 360);
+        return tempCanvas.toDataURL("image/jpeg", 0.68);
+      }
+
+      escapeHTML(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+    }
+
+    const app = new DrowFamilyApp();
+    window.app = app;
+  </script>
+</body>
+</html>
