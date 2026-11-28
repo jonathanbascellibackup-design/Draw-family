@@ -281,7 +281,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">bascellIA</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    Gemini riceve la lista JSON ("che è?"), prova 10 volte e poi commenta il punteggio!
+                    Primo voto cieco sulla lista JSON, secondo voto con parola e disegno: media (x+y)/2!
                   </p>
                 </button>
 
@@ -342,11 +342,11 @@
 
             <div id="bascelliaInfoBox" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
               <div class="text-xs text-emerald-950">
-                <strong class="font-bold block">Gemini Flash-Lite (risparmio token):</strong>
-                Chiede "che è?" con la lista JSON, conta i tentativi azzeccati su 10 e poi commenta conoscendo voto e risposta esatta.
+                <strong class="font-bold block">Valutazione severa a doppia media (x + y) / 2:</strong>
+                Prima indovina a cieco sulla lista JSON (voto x), poi valuta disegno + parola esatta (voto y) e fa la media (x+y)/2.
               </div>
               <span class="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-200 text-emerald-900 text-xs font-bold">
-                Flash-Lite
+                (x+y)/2
               </span>
             </div>
 
@@ -748,10 +748,17 @@
       return found;
     }
 
-    // GEMINI FLASH-LITE JUDGE:
-    // Step A (blind): asks "Che è?" using ONLY the JSON word list (no target word).
-    // Step B: computes score out of 10 from the blind guesses matching the target word.
-    // Step C: builds a short comment AFTER knowing the score and exact target word.
+    function clampScore0To10(val) {
+      const num = Number(val);
+      if (!Number.isFinite(num)) return 0;
+      return Math.max(0, Math.min(10, Math.round(num)));
+    }
+
+    // GEMINI FLASH-LITE JUDGE WITH TWO SCORES x AND y -> AVERAGE (x + y) / 2:
+    // 1) Blind "Che è?" on JSON list -> produces score x (0..10).
+    // 2) Informed evaluation with BOTH drawing AND exact target word -> produces strict score y (0..10).
+    // 3) Final score = (x + y) / 2.
+    // 4) Comment generated AFTER final score and target word are known.
     class GeminiFlashLiteSketchJudge {
       constructor() {
         this.apiKey = GEMINI_API_KEY;
@@ -780,7 +787,7 @@
         };
       }
 
-      async callGemini(contents, maxOutputTokens = 260) {
+      async callGemini(contents, maxOutputTokens = 240) {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
         const res = await fetch(endpoint, {
           method: "POST",
@@ -804,12 +811,13 @@
         return JSON.parse(cleaned);
       }
 
-      async askBlindWhatIsIt(imagePart, wordList) {
+      // First pass (x): blind "Che è?" using ONLY the JSON list (no target word)
+      async getBlindFirstScoreX(imagePart, wordList, targetIt) {
         const listNames = wordList.map(w => w.it).slice(0, 60);
         const prompt = [
           `Che è? Scegli SOLO dalla lista: ${JSON.stringify(listNames)}.`,
-          `Fai 10 tentativi di riconoscimento cieco del disegno.`,
-          `Rispondi SOLO JSON: {"tentativi":["...","..."]}` // 10 elementi
+          `Fai 10 tentativi ciechi e dai un voto severo x da 0 a 10 (solo se il disegno è davvero chiaro e riconoscibile dai tanti).`,
+          `Rispondi SOLO JSON: {"tentativi":["..."],"voto_x":0}`
         ].join(" ");
 
         const parsed = await this.callGemini([
@@ -826,13 +834,6 @@
           ? parsed.tentativi.map(x => String(x || "").trim()).filter(Boolean).slice(0, 10)
           : [];
 
-        while (attempts.length < 10) {
-          attempts.push(attempts[0] || listNames[0] || "incerto");
-        }
-        return attempts;
-      }
-
-      countHitsOutOf10(attempts, targetIt) {
         const normTarget = (targetIt || "").toLowerCase().trim();
         let hits = 0;
         for (const guess of attempts) {
@@ -842,14 +843,42 @@
             hits++;
           }
         }
-        return Math.max(0, Math.min(10, hits));
+
+        const modelX = clampScore0To10(parsed?.voto_x);
+        // Strict combination: never inflate above actual hits or model's strict x
+        const x = attempts.length > 0 ? Math.min(modelX, hits) : modelX;
+
+        return {
+          x,
+          topGuess: attempts[0] || "incerto"
+        };
       }
 
-      async generateCommentAfterScoreAndAnswer({ score, targetWord, attempts }) {
-        const sampleGuess = attempts?.[0] || "nulla";
+      // Second pass (y): given BOTH the drawing AND the exact target word, evaluate strictly (0..10)
+      async getInformedSecondScoreY(imagePart, targetIt) {
         const prompt = [
-          `Risposta esatta: "${targetWord}". Punteggio ottenuto: ${score}/10. Primo tentativo cieco: "${sampleGuess}".`,
-          `Scrivi un commento brevissimo (max 1 frase in italiano) coerente col punteggio.`,
+          `Parola bersaglio: "${targetIt}". Guarda il disegno e valuta in modo severo e critico da 0 a 10 quanto il disegno rappresenta davvero "${targetIt}" (tratti abbozzati o confusi = voto basso).`,
+          `Rispondi SOLO JSON: {"voto_y":0}`
+        ].join(" ");
+
+        const parsed = await this.callGemini([
+          {
+            role: "user",
+            parts: [
+              { inlineData: imagePart },
+              { text: prompt }
+            ]
+          }
+        ], 80);
+
+        return clampScore0To10(parsed?.voto_y);
+      }
+
+      // Third step: comment generated AFTER knowing final average score and exact answer
+      async generateCommentAfterScoreAndAnswer({ averageScore, x, y, targetWord, topGuess }) {
+        const prompt = [
+          `Risposta esatta: "${targetWord}". Primo voto (cieco): ${x}/10 (ipotesi: "${topGuess}"). Secondo voto (con parola): ${y}/10. Media finale: ${averageScore}/10.`,
+          `Scrivi un commento brevissimo (1 frase in italiano) coerente con la media ${averageScore}/10.`,
           `Rispondi SOLO JSON: {"commento":"..."}`
         ].join(" ");
 
@@ -858,7 +887,7 @@
         ], 120);
 
         const comment = String(parsed?.commento || "").trim();
-        return comment || `Voto ${score}/10 per "${targetWord}".`;
+        return comment || `Media ${averageScore}/10 (x=${x}, y=${y}) per "${targetWord}".`;
       }
 
       async evaluateDrawing(dataUrl, targetWordObj, jsonWordList = FALLBACK_WORD_BANK) {
@@ -866,43 +895,62 @@
         const imagePart = this.parseBase64Jpeg(dataUrl);
 
         if (!imagePart || !dataUrl || dataUrl.length < 1200) {
-          const score = 0;
           return {
-            score,
+            score: 0,
+            x: 0,
+            y: 0,
+            averageScore: 0,
             hitsOutOf100: 0,
-            comment: `Voto 0/10 · Risposta esatta "${targetIt}": disegno assente o troppo scarno.`
+            comment: `Media 0/10 (x=0, y=0) · Risposta esatta "${targetIt}": disegno assente o troppo scarno.`
           };
         }
 
-        this.setBadge("loading", "Gemini: Valutazione...");
+        this.setBadge("loading", "Gemini: Valutazione (x+y)/2...");
         try {
           const list = Array.isArray(jsonWordList) && jsonWordList.length > 0
             ? jsonWordList
             : FALLBACK_WORD_BANK;
 
-          // 1) Blind "Che è?" using ONLY the JSON list (no target word)
-          const attempts = await this.askBlindWhatIsIt(imagePart, list);
+          // 1) First vote x: blind "Che è?" with JSON list
+          const { x, topGuess } = await this.getBlindFirstScoreX(imagePart, list, targetIt);
 
-          // 2) Score out of 10 based on how many attempts match the target word
-          const score = this.countHitsOutOf10(attempts, targetIt);
-          const hitsOutOf100 = score * 10;
+          // 2) Second vote y: with drawing + target word
+          const y = await this.getInformedSecondScoreY(imagePart, targetIt);
 
-          // 3) Short comment generated AFTER giving score and exact answer
+          // 3) Mathematical average (x + y) / 2
+          const rawAvg = (x + y) / 2;
+          const averageScore = Number(rawAvg.toFixed(1));
+          const pointsScore = Math.round(rawAvg);
+          const hitsOutOf100 = Math.round(averageScore * 10);
+
+          // 4) Comment after knowing final score and exact answer
           const comment = await this.generateCommentAfterScoreAndAnswer({
-            score,
+            averageScore,
+            x,
+            y,
             targetWord: targetIt,
-            attempts
+            topGuess
           });
 
           this.setBadge("ready", "Gemini Flash-Lite");
-          return { score, hitsOutOf100, comment };
+          return {
+            score: pointsScore,
+            x,
+            y,
+            averageScore,
+            hitsOutOf100,
+            comment
+          };
         } catch (err) {
           console.error("Errore valutazione Gemini:", err);
           this.setBadge("error", "Gemini: Errore");
           return {
             score: 0,
+            x: 0,
+            y: 0,
+            averageScore: 0,
             hitsOutOf100: 0,
-            comment: `Voto 0/10 · Risposta esatta "${targetIt}": errore durante la chiamata API (${err.message}).`
+            comment: `Media 0/10 · Risposta esatta "${targetIt}": errore durante la chiamata API (${err.message}).`
           };
         }
       }
@@ -1340,7 +1388,7 @@
         document.getElementById("selectDrawingsCount").value = settings.drawingsPerPlayer;
         document.getElementById("selectRoundTime").value = settings.roundDuration;
 
-        const modeNames = { bascellIA: "bascellIA (Gemini)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
+        const modeNames = { bascellIA: "bascellIA (x+y)/2", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
         document.getElementById("guestViewMode").textContent = modeNames[settings.mode] || settings.mode;
         document.getElementById("guestViewDrawings").textContent = `${settings.drawingsPerPlayer} a testa`;
         document.getElementById("guestViewTime").textContent = `${settings.roundDuration} sec`;
@@ -1454,7 +1502,7 @@
         document.getElementById("hudRoundTotal").textContent = gs.totalRounds;
 
         const modeLabels = {
-          bascellIA: "Modalità: bascellIA (Gemini)",
+          bascellIA: "Modalità: bascellIA (x+y)/2",
           indovinate: "Modalità: Indovinate + Gemini",
           giudici: "Modalità: Giocatori Giudici"
         };
@@ -1752,7 +1800,7 @@
         if (mode === "bascellIA") {
           spotlightStage.classList.remove("hidden");
           gallery.classList.add("hidden");
-          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione Gemini Step-by-Step";
+          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione Gemini Media (x+y)/2";
           document.getElementById("resultsMainTitle").textContent = "Verdetto Natalizio di bascellIA";
 
           const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
@@ -1788,7 +1836,7 @@
           const ev = aiEvals[currentSub.playerId];
 
           if (!ev) {
-            document.getElementById("aiSpotlightStatus").textContent = "Domanda 'Che è?' in corso...";
+            document.getElementById("aiSpotlightStatus").textContent = "Calcolo voti x e y in corso...";
             document.getElementById("aiSpotlightCard").innerHTML = `
               <div class="rounded-3xl border-2 border-red-200 bg-red-50/60 p-6 text-center space-y-4">
                 <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
@@ -1797,7 +1845,7 @@
                 </div>
                 <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-red-100 mx-auto" />
                 <div class="font-display font-bold text-red-800 text-base">
-                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>Gemini sta provando a indovinare dalla lista JSON...
+                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>Gemini sta assegnando voto x (cieco) e voto y (con parola)...
                 </div>
               </div>
             `;
@@ -1825,10 +1873,14 @@
             return;
           }
 
-          document.getElementById("aiSpotlightStatus").textContent = "Tentativi Completati";
-          const badgeGradient = ev.score >= 7
+          const avgVal = typeof ev.averageScore === "number" ? ev.averageScore : ev.score;
+          const xVal = ev.x ?? 0;
+          const yVal = ev.y ?? 0;
+
+          document.getElementById("aiSpotlightStatus").textContent = "Media Completata";
+          const badgeGradient = avgVal >= 7
             ? "from-emerald-600 to-teal-600"
-            : ev.score >= 4
+            : avgVal >= 4
               ? "from-amber-500 to-orange-500"
               : "from-rose-600 to-red-700";
 
@@ -1839,11 +1891,11 @@
                   <img src="${this.escapeHTML(this.getPlayerAvatarSrc(currentSub))}" alt="${this.escapeHTML(currentSub.playerName)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
                   <div class="min-w-0">
                     <div class="font-bold text-slate-800 text-base truncate">${this.escapeHTML(currentSub.playerName)}</div>
-                    <div class="text-xs text-slate-500">Azzeccati: <strong>${ev.score}/10</strong> (${ev.hitsOutOf100}/100)</div>
+                    <div class="text-xs text-slate-500">Voto x: <strong>${xVal}/10</strong> · Voto y: <strong>${yVal}/10</strong></div>
                   </div>
                 </div>
                 <div class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r ${badgeGradient} text-white font-display font-bold text-lg shadow-sm shrink-0">
-                  ${ev.score}/10
+                  ${avgVal}/10
                 </div>
               </div>
               <div class="bg-white p-3 flex items-center justify-center">
@@ -1905,14 +1957,15 @@
                 this.wordBank
               );
               const attemptsScore = this.computeAttemptsScore(gs);
-              const rawAvg = (attemptsScore + aiResult.score) / 2;
+              const aiAvg = typeof aiResult.averageScore === "number" ? aiResult.averageScore : aiResult.score;
+              const rawAvg = (attemptsScore + aiAvg) / 2;
               const averageScore = Number(rawAvg.toFixed(1));
               const pointsToAward = Math.round(rawAvg);
 
               const updates = {
                 "gameState/indovinateCombinedEval": {
                   attemptsScore,
-                  aiScore: aiResult.score,
+                  aiScore: aiAvg,
                   averageScore,
                   pointsAwarded: pointsToAward,
                   aiComment: aiResult.comment
