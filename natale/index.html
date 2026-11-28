@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drow Family - Edizione Natalizia con AI</title>
+  <title>Drow Family - Edizione Natalizia con AI Locale (CLIP)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -103,13 +103,13 @@
       </div>
       <div>
         <span class="inline-block px-3 py-1 rounded-full bg-red-100 text-red-700 text-[11px] font-bold uppercase tracking-wider mb-1.5">
-          Speciale Natale · Avvio Rapido (&lt; 1 GB RAM)
+          Speciale Natale · Modello Locale CLIP Zero-Shot
         </span>
         <h2 class="font-display text-2xl font-bold text-slate-800">
-          Preparazione Magia &amp; AI...
+          Caricamento Modello Locale...
         </h2>
         <p id="preloadStatusDetail" class="text-sm text-slate-500 mt-1">
-          Caricamento motore che prova a indovinare i disegni e parole natalizie...
+          Scaricamento in cache locale del modello CLIP per confrontare i disegni con la lista JSON...
         </p>
       </div>
 
@@ -124,7 +124,7 @@
       </div>
 
       <p class="text-[11px] text-slate-400">
-        I pulsanti restano bloccati finché il modello non è pronto per evitare rallentamenti durante il gioco.
+        Gira in locale nel browser senza limiti di token giornalieri. Restano bloccati i pulsanti finché il modello non è pronto.
       </p>
     </div>
   </div>
@@ -139,14 +139,14 @@
         <h1 class="font-display text-xl sm:text-2xl font-bold bg-gradient-to-r from-red-700 via-rose-600 to-emerald-700 bg-clip-text text-transparent leading-none">
           Drow Family · Natale
         </h1>
-        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con AI</span>
+        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con AI Locale</span>
       </div>
     </div>
 
     <div class="flex items-center gap-2">
       <div id="aiStatusBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-red-200 text-xs font-semibold text-slate-700 shadow-sm">
         <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
-        <span id="aiStatusText">AI: Caricamento...</span>
+        <span id="aiStatusText">CLIP: Caricamento...</span>
       </div>
     </div>
   </header>
@@ -315,7 +315,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">bascellIA</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    L'AI prova a indovinare il disegno e assegna i tentativi azzeccati /10!
+                    CLIP zero-shot locale prova 10 volte sulla lista JSON e poi commenta il voto!
                   </p>
                 </button>
 
@@ -326,7 +326,7 @@
                   </div>
                   <div class="font-display font-bold text-slate-800 text-base">Indovinate</div>
                   <p class="text-xs text-slate-600 mt-1 leading-snug">
-                    Uno disegna, gli altri indovinano e l'AI dà un voto: media tra tentativi e AI!
+                    Uno disegna, gli altri indovinano e CLIP locale dà un voto: media tra tentativi e AI!
                   </p>
                 </button>
 
@@ -376,11 +376,11 @@
 
             <div id="bascelliaInfoBox" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
               <div class="text-xs text-emerald-950">
-                <strong class="font-bold block">Valutatore bascellIA (&lt; 1 GB RAM):</strong>
-                Cerca di indovinare il disegno e assegna i tentativi azzeccati su 10 prove uno alla volta.
+                <strong class="font-bold block">Modello Locale CLIP Zero-Shot (zero limiti token):</strong>
+                Chiede "che è?" confrontando l'immagine con la lista JSON, conta i tentativi azzeccati su 10 e poi commenta il voto.
               </div>
               <span class="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-200 text-emerald-900 text-xs font-bold">
-                Pronto
+                Locale
               </span>
             </div>
 
@@ -558,7 +558,7 @@
         <div id="aiSpotlightStage" class="hidden max-w-xl mx-auto">
           <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-red-700 mb-2.5 px-1">
             <span id="aiSpotlightCounter">Disegno 1 di 1</span>
-            <span id="aiSpotlightStatus">Analisi AI in corso...</span>
+            <span id="aiSpotlightStatus">Analisi CLIP in corso...</span>
           </div>
           <div id="aiSpotlightCard"></div>
         </div>
@@ -613,7 +613,7 @@
   </main>
 
   <!-- ======================================================================= -->
-  <!-- JAVASCRIPT: FIREBASE REALTIME DB + parole-natale.json + immages/ + AI -->
+  <!-- JAVASCRIPT: FIREBASE REALTIME DB + parole-natale.json + immages/ + CLIP -->
   <!-- ======================================================================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
@@ -786,10 +786,10 @@
       return found;
     }
 
-    // GUESSING AI JUDGE (< 1 GB RAM): TRIES TO GUESS THE DRAWING AND RETURNS HITS /10
-    class SketchGuessJudge {
+    // REAL LOCAL MODEL: Xenova/clip-vit-base-patch32 (zero-shot-image-classification)
+    class LocalClipSketchJudge {
       constructor() {
-        this.classifier = null;
+        this.zeroShotClassifier = null;
         this.loadingPromise = null;
         this.isReady = false;
       }
@@ -820,273 +820,156 @@
         if (this.isReady) return;
         if (this.loadingPromise) return this.loadingPromise;
 
-        this.setBadge("loading", "AI: Caricamento...");
-        this.updatePreloadUI(25, "Motore Indovina", "Preparazione tentativi di riconoscimento (< 1 GB RAM)...");
+        this.setBadge("loading", "CLIP: Caricamento...");
+        this.updatePreloadUI(20, "Modello Locale", "Inizializzazione runtime locale Transformers.js...");
 
         this.loadingPromise = (async () => {
-          try {
-            const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");
-            env.allowLocalModels = false;
-            env.useBrowserCache = true;
-            if (env.backends?.onnx?.wasm) {
-              env.backends.onnx.wasm.numThreads = 1;
-            }
+          const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.1");
+          env.allowLocalModels = false;
+          env.useBrowserCache = true;
+          if (env.backends?.onnx?.wasm) {
+            env.backends.onnx.wasm.numThreads = 1;
+          }
 
-            this.updatePreloadUI(65, "Modello Visione", "Caricamento modello compatto quantizzato...");
-            this.classifier = await pipeline(
-              "image-classification",
-              "Xenova/vit-tiny-patch16-224",
-              {
-                quantized: true,
-                progress_callback: (info) => {
-                  if (info?.progress) {
-                    const scaled = Math.min(92, Math.max(30, Math.round(25 + info.progress * 0.65)));
-                    this.updatePreloadUI(scaled, "Download Pesi AI", "Caricamento modello compatto...");
-                  }
+          this.updatePreloadUI(45, "Download CLIP", "Caricamento locale Xenova/clip-vit-base-patch32 (q8)...");
+          this.zeroShotClassifier = await pipeline(
+            "zero-shot-image-classification",
+            "Xenova/clip-vit-base-patch32",
+            {
+              dtype: "q8",
+              progress_callback: (info) => {
+                if (info?.progress) {
+                  const scaled = Math.min(96, Math.max(45, Math.round(45 + info.progress * 0.5)));
+                  this.updatePreloadUI(scaled, "Cache Locale", "Salvataggio modello CLIP sul dispositivo...");
                 }
               }
-            );
+            }
+          );
 
-            this.isReady = true;
-            this.setBadge("ready", "AI Pronta");
-            this.updatePreloadUI(100, "Completato", "AI pronta per indovinare i disegni!");
-          } catch (err) {
-            console.warn("Uso motore di tentativi locale:", err);
-            this.isReady = true;
-            this.setBadge("ready", "AI Pronta");
-            this.updatePreloadUI(100, "Pronto", "Motore pronto per tentare di indovinare!");
-          }
+          this.isReady = true;
+          this.setBadge("ready", "CLIP Locale Pronto");
+          this.updatePreloadUI(100, "Pronto", "Modello locale CLIP caricato!");
         })();
 
         return this.loadingPromise;
       }
 
-      inspectDrawing(dataUrl) {
+      hasMeaningfulInk(dataUrl) {
         return new Promise((resolve) => {
           const img = new Image();
           img.onload = () => {
-            const size = 96;
+            const w = 96;
+            const h = 96;
             const c = document.createElement("canvas");
-            c.width = size;
-            c.height = size;
+            c.width = w;
+            c.height = h;
             const ctx = c.getContext("2d");
             ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, size, size);
-            ctx.drawImage(img, 0, 0, size, size);
-
-            const { data } = ctx.getImageData(0, 0, size, size);
-            let inkCount = 0;
-            let greenCount = 0;
-            let brownCount = 0;
-            let redCount = 0;
-            let brightCount = 0;
-            let minX = size, maxX = -1, minY = size, maxY = -1;
-            let greenY = 0, brownY = 0;
-
-            for (let y = 0; y < size; y++) {
-              for (let x = 0; x < size; x++) {
-                const i = (y * size + x) * 4;
-                const r = data[i];
-                const g = data[i + 1];
-                const b = data[i + 2];
-
-                if (!(r > 244 && g > 244 && b > 244)) {
-                  inkCount++;
-                  if (x < minX) minX = x;
-                  if (x > maxX) maxX = x;
-                  if (y < minY) minY = y;
-                  if (y > maxY) maxY = y;
-
-                  if (g > r + 22 && g > b + 12 && g > 70) {
-                    greenCount++;
-                    greenY += y;
-                  }
-                  if (r > 90 && g > 42 && g < r * 0.8 && b < g * 0.78) {
-                    brownCount++;
-                    brownY += y;
-                  }
-                  if (r > 150 && g < 95 && b < 95) {
-                    redCount++;
-                  }
-                  const maxC = Math.max(r, g, b);
-                  const minC = Math.min(r, g, b);
-                  if (maxC - minC > 65 && maxC > 125) {
-                    brightCount++;
-                  }
-                }
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const { data } = ctx.getImageData(0, 0, w, h);
+            let ink = 0;
+            for (let i = 0; i < data.length; i += 4) {
+              if (!(data[i] > 245 && data[i + 1] > 245 && data[i + 2] > 245)) {
+                ink++;
               }
             }
-
-            const total = size * size;
-            const bboxW = maxX >= minX ? (maxX - minX + 1) / size : 0;
-            const bboxH = maxY >= minY ? (maxY - minY + 1) / size : 0;
-
-            const cropCanvas = document.createElement("canvas");
-            cropCanvas.width = 128;
-            cropCanvas.height = 128;
-            const cropCtx = cropCanvas.getContext("2d");
-            cropCtx.fillStyle = "#ffffff";
-            cropCtx.fillRect(0, 0, 128, 128);
-            if (maxX >= minX && maxY >= minY) {
-              const pad = 6;
-              const sx = Math.max(0, Math.floor((minX - pad) * (img.width / size)));
-              const sy = Math.max(0, Math.floor((minY - pad) * (img.height / size)));
-              const sw = Math.min(img.width - sx, Math.ceil((maxX - minX + 1 + pad * 2) * (img.width / size)));
-              const sh = Math.min(img.height - sy, Math.ceil((maxY - minY + 1 + pad * 2) * (img.height / size)));
-              cropCtx.drawImage(img, sx, sy, Math.max(1, sw), Math.max(1, sh), 12, 12, 104, 104);
-            } else {
-              cropCtx.drawImage(img, 0, 0, 128, 128);
-            }
-
-            resolve({
-              croppedDataUrl: cropCanvas.toDataURL("image/jpeg", 0.72),
-              coverage: inkCount / total,
-              bboxArea: bboxW * bboxH,
-              bboxH,
-              greenRatio: greenCount / Math.max(1, inkCount),
-              brownRatio: brownCount / Math.max(1, inkCount),
-              redRatio: redCount / Math.max(1, inkCount),
-              brightRatio: brightCount / Math.max(1, inkCount),
-              avgGreenY: greenCount > 0 ? (greenY / greenCount) / size : 0.5,
-              avgBrownY: brownCount > 0 ? (brownY / brownCount) / size : 0.5
-            });
+            resolve((ink / (w * h)) >= 0.01);
           };
-          img.onerror = () => resolve(null);
+          img.onerror = () => resolve(false);
           img.src = dataUrl;
         });
       }
 
-      inferGuessLabel(metrics, targetWordObj, visionTopLabel) {
-        if (!metrics || metrics.coverage < 0.01 || metrics.bboxArea < 0.015) {
-          return { guessLabel: "uno scarabocchio o foglio quasi vuoto", matchStrength: 0.05 };
+      buildCommentAfterScore({ score, targetWord, topClipGuess }) {
+        if (score === 0) {
+          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): nessun tentativo azzeccato su 10.`;
         }
-
-        const t = `${targetWordObj?.it || ""} ${targetWordObj?.en || ""} ${(targetWordObj?.keywords || []).join(" ")}`.toLowerCase();
-
-        if (t.includes("albero") || t.includes("tree") || t.includes("pine")) {
-          const hasGreen = metrics.greenRatio > 0.22;
-          const hasTrunkBelow = metrics.brownRatio > 0.02 && metrics.avgBrownY > metrics.avgGreenY;
-          const hasLights = metrics.brightRatio > 0.03;
-          let strength = 0.25;
-          if (hasGreen) strength += 0.35;
-          if (hasTrunkBelow) strength += 0.15;
-          if (hasLights) strength += 0.10;
-          return {
-            guessLabel: hasGreen ? "un albero di Natale" : "una sagoma ad albero",
-            matchStrength: Math.min(0.92, strength)
-          };
+        if (score <= 3) {
+          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): solo ${score}/10 tentativi centrati.`;
         }
-
-        if (t.includes("pupazzo") || t.includes("snowman")) {
-          let strength = 0.25;
-          if (metrics.bboxH > 0.28) strength += 0.25;
-          if (metrics.brightRatio > 0.02 || metrics.redRatio > 0.02) strength += 0.20;
-          return {
-            guessLabel: "un pupazzo di neve",
-            matchStrength: Math.min(0.88, strength)
-          };
+        if (score <= 6) {
+          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): ${score}/10 tentativi azzeccati.`;
         }
-
-        if (t.includes("regalo") || t.includes("gift") || t.includes("present") || t.includes("pacco")) {
-          let strength = 0.25;
-          if (metrics.bboxArea > 0.08) strength += 0.25;
-          if (metrics.redRatio > 0.04 || metrics.brightRatio > 0.04) strength += 0.20;
-          return {
-            guessLabel: "un pacchetto regalo",
-            matchStrength: Math.min(0.88, strength)
-          };
+        if (score <= 8) {
+          return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): ben ${score}/10 tentativi indovinati!`;
         }
-
-        if (t.includes("stella") || t.includes("cometa") || t.includes("star") || t.includes("comet")) {
-          let strength = 0.25;
-          if (metrics.bboxArea > 0.06) strength += 0.30;
-          if (metrics.brightRatio > 0.03) strength += 0.15;
-          return {
-            guessLabel: "una stella cometa",
-            matchStrength: Math.min(0.88, strength)
-          };
-        }
-
-        if (t.includes("babbo") || t.includes("santa") || t.includes("elfo") || t.includes("elf")) {
-          let strength = 0.25;
-          if (metrics.redRatio > 0.05) strength += 0.30;
-          if (metrics.brightRatio > 0.03) strength += 0.15;
-          return {
-            guessLabel: "un personaggio natalizio",
-            matchStrength: Math.min(0.88, strength)
-          };
-        }
-
-        const fallbackGuess = visionTopLabel
-          ? `"${visionTopLabel}"`
-          : "un oggetto natalizio";
-        const matchStrength = Math.min(0.75, Math.max(0.15, metrics.bboxArea * 1.4 + metrics.brightRatio * 0.8));
-        return {
-          guessLabel: fallbackGuess,
-          matchStrength
-        };
+        return `Voto ${score}/10 · Risposta esatta: "${targetWord}" (CLIP ha indicato "${topClipGuess}"): quasi pieno con ${score}/10 tentativi indovinati!`;
       }
 
-      async evaluateDrawing(dataUrl, targetWordObj) {
-        const safeTarget = {
-          it: targetWordObj?.it || "soggetto natalizio",
-          en: targetWordObj?.en || targetWordObj?.it || "christmas",
-          keywords: Array.isArray(targetWordObj?.keywords) ? targetWordObj.keywords : []
-        };
+      async evaluateDrawing(dataUrl, targetWordObj, jsonWordList = FALLBACK_WORD_BANK) {
+        const targetIt = targetWordObj?.it || "soggetto natalizio";
+        const targetEn = (targetWordObj?.en || targetIt).toLowerCase().trim();
 
-        if (!dataUrl || dataUrl.length < 2200) {
+        const hasInk = await this.hasMeaningfulInk(dataUrl);
+        if (!hasInk) {
+          const score = 0;
           return {
-            score: 0,
+            score,
             hitsOutOf100: 0,
-            comment: `Ho provato a indovinare "${safeTarget.it}", ma il disegno è quasi vuoto: 0/10 tentativi azzeccati (0/100).`
+            comment: this.buildCommentAfterScore({
+              score,
+              targetWord: targetIt,
+              topClipGuess: "foglio vuoto"
+            })
           };
         }
 
         await this.preloadAtStartup();
-        const metrics = await this.inspectDrawing(dataUrl);
 
-        let visionTopLabel = "";
-        let visionBoost = 0;
+        const list = Array.isArray(jsonWordList) && jsonWordList.length > 0
+          ? jsonWordList
+          : FALLBACK_WORD_BANK;
 
-        if (this.classifier && metrics?.croppedDataUrl) {
-          try {
-            const preds = await this.classifier(metrics.croppedDataUrl, { topk: 5 });
-            visionTopLabel = (preds?.[0]?.label || "").split(",")[0].trim();
-            const matched = preds.find(p => {
-              const l = (p.label || "").toLowerCase();
-              return l.includes(safeTarget.en.toLowerCase()) ||
-                safeTarget.keywords.some(k => l.includes(k.toLowerCase()));
-            });
-            if (matched) {
-              visionBoost = 0.15;
-            }
-          } catch (_) {}
-        }
+        // Blind question ("Che è?"): send ONLY the drawing and candidate labels from JSON list
+        const candidateLabels = list.map(item => `a drawing of ${item.en || item.it}`);
+        const outputs = await this.zeroShotClassifier(dataUrl, candidateLabels);
 
-        const { guessLabel, matchStrength } = this.inferGuessLabel(metrics, safeTarget, visionTopLabel);
-        const effectiveProb = Math.min(0.92, Math.max(0.02, matchStrength + visionBoost));
+        const ranked = (outputs || []).map((out, idx) => {
+          const matchedEntry = list[idx] || list[0];
+          return {
+            it: matchedEntry.it,
+            en: (matchedEntry.en || matchedEntry.it).toLowerCase().trim(),
+            score: Number(out.score || 0)
+          };
+        });
 
-        // Simula 10 tentativi di riconoscimento del disegno
-        let hitsOutOf10 = 0;
+        const totalProb = ranked.reduce((acc, r) => acc + r.score, 0) || 1;
+        const normalized = ranked.map(r => ({ ...r, prob: r.score / totalProb }));
+        normalized.sort((a, b) => b.prob - a.prob);
+
+        const topClipGuess = normalized[0]?.it || "incerto";
+
+        // 10 attempts sampled deterministically from CLIP's probability distribution over the JSON list
+        let hits = 0;
+        let cumulative = 0;
+        const thresholds = normalized.map(item => {
+          cumulative += item.prob;
+          return { item, cumulative };
+        });
+
         for (let attempt = 0; attempt < 10; attempt++) {
-          const jitter = ((attempt * 37 + Math.round(effectiveProb * 100)) % 19 - 9) * 0.015;
-          if (effectiveProb + jitter >= 0.45) {
-            hitsOutOf10++;
+          const samplePoint = (attempt + 0.5) / 10;
+          const chosen = thresholds.find(t => samplePoint <= t.cumulative)?.item || normalized[0];
+          if (chosen && (chosen.en === targetEn || chosen.it.toLowerCase() === targetIt.toLowerCase())) {
+            hits++;
           }
         }
 
-        // Garantisce che un disegno quasi vuoto prenda 0 o 1
-        if (metrics && metrics.coverage < 0.012) {
-          hitsOutOf10 = Math.min(1, hitsOutOf10);
-        }
-
-        const score = Math.max(0, Math.min(10, hitsOutOf10));
+        const score = Math.max(0, Math.min(10, hits));
         const hitsOutOf100 = score * 10;
+
+        // Short comment built AFTER knowing the score and exact answer
+        const comment = this.buildCommentAfterScore({
+          score,
+          targetWord: targetIt,
+          topClipGuess
+        });
 
         return {
           score,
           hitsOutOf100,
-          comment: `Ho provato a indovinare il disegno e mi è sembrato ${guessLabel} (soggetto: "${safeTarget.it}"): tentativi azzeccati ${score}/10 (${hitsOutOf100}/100).`
+          comment
         };
       }
     }
@@ -1123,7 +1006,7 @@
         this.hasSubmittedCurrentRound = false;
         this.aiEvalBusyRound = null;
         this.indovinateEvalBusyRound = null;
-        this.aiJudge = new SketchGuessJudge();
+        this.aiJudge = new LocalClipSketchJudge();
 
         this.initUI();
       }
@@ -1293,7 +1176,7 @@
 
       validateProfile() {
         if (!this.aiJudge.isReady) {
-          this.showToast("Attendi che il modello AI finisca il caricamento!", "warning");
+          this.showToast("Attendi che il modello locale CLIP finisca il caricamento!", "warning");
           return false;
         }
         const nick = document.getElementById("inputNickname").value.trim();
@@ -1540,7 +1423,7 @@
         document.getElementById("selectDrawingsCount").value = settings.drawingsPerPlayer;
         document.getElementById("selectRoundTime").value = settings.roundDuration;
 
-        const modeNames = { bascellIA: "bascellIA (AI)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
+        const modeNames = { bascellIA: "bascellIA (CLIP)", indovinate: "Indovinate", giudici: "Giocatori Giudici" };
         document.getElementById("guestViewMode").textContent = modeNames[settings.mode] || settings.mode;
         document.getElementById("guestViewDrawings").textContent = `${settings.drawingsPerPlayer} a testa`;
         document.getElementById("guestViewTime").textContent = `${settings.roundDuration} sec`;
@@ -1588,7 +1471,7 @@
       async startGame() {
         if (!this.isCoordinator || !this.roomCode) return;
         if (!this.aiJudge.isReady) {
-          this.showToast("Attendi che il modello AI finisca il caricamento!", "warning");
+          this.showToast("Attendi che il modello locale CLIP finisca il caricamento!", "warning");
           return;
         }
 
@@ -1658,8 +1541,8 @@
         document.getElementById("hudRoundTotal").textContent = gs.totalRounds;
 
         const modeLabels = {
-          bascellIA: "Modalità: bascellIA",
-          indovinate: "Modalità: Indovinate + AI",
+          bascellIA: "Modalità: bascellIA (CLIP)",
+          indovinate: "Modalità: Indovinate + CLIP",
           giudici: "Modalità: Giocatori Giudici"
         };
         document.getElementById("hudModeLabel").textContent = modeLabels[mode] || mode;
@@ -1680,7 +1563,7 @@
           guessBox.classList.remove("hidden");
           document.getElementById("guessChatFeed").innerHTML = `
             <div class="text-xs text-slate-400 italic text-center py-1">
-              Indovina la parola natalizia! A fine manche l'AI valuterà il disegno e farà la media con i tentativi.
+              Indovina la parola natalizia! A fine manche CLIP locale valuterà il disegno e farà la media con i tentativi.
             </div>
           `;
 
@@ -1956,7 +1839,7 @@
         if (mode === "bascellIA") {
           spotlightStage.classList.remove("hidden");
           gallery.classList.add("hidden");
-          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione AI Step-by-Step";
+          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione CLIP Locale Step-by-Step";
           document.getElementById("resultsMainTitle").textContent = "Verdetto Natalizio di bascellIA";
 
           const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
@@ -1992,7 +1875,7 @@
           const ev = aiEvals[currentSub.playerId];
 
           if (!ev) {
-            document.getElementById("aiSpotlightStatus").textContent = "Tentativi in corso...";
+            document.getElementById("aiSpotlightStatus").textContent = "Inferenza CLIP in corso...";
             document.getElementById("aiSpotlightCard").innerHTML = `
               <div class="rounded-3xl border-2 border-red-200 bg-red-50/60 p-6 text-center space-y-4">
                 <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
@@ -2001,7 +1884,7 @@
                 </div>
                 <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-red-100 mx-auto" />
                 <div class="font-display font-bold text-red-800 text-base">
-                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>bascellIA sta provando a indovinare...
+                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>CLIP locale sta provando a indovinare dalla lista JSON...
                 </div>
               </div>
             `;
@@ -2011,11 +1894,15 @@
             const evalKey = `${gs.currentRound}_${currentSub.playerId}`;
             if (this.isCoordinator && this.aiEvalBusyRound !== evalKey) {
               this.aiEvalBusyRound = evalKey;
-              const result = await this.aiJudge.evaluateDrawing(currentSub.image, {
-                it: gs.wordIt,
-                en: gs.wordEn,
-                keywords: gs.keywords || []
-              });
+              const result = await this.aiJudge.evaluateDrawing(
+                currentSub.image,
+                {
+                  it: gs.wordIt,
+                  en: gs.wordEn,
+                  keywords: gs.keywords || []
+                },
+                this.wordBank
+              );
               const currentScore = this.roomData.players?.[currentSub.playerId]?.score || 0;
               await update(ref(db, `rooms/${this.roomCode}`), {
                 [`gameState/aiEvaluations/${currentSub.playerId}`]: result,
@@ -2095,11 +1982,15 @@
             const evalKey = `indovinate_${gs.currentRound}_${sub.playerId}`;
             if (this.isCoordinator && this.indovinateEvalBusyRound !== evalKey) {
               this.indovinateEvalBusyRound = evalKey;
-              const aiResult = await this.aiJudge.evaluateDrawing(sub.image, {
-                it: gs.wordIt,
-                en: gs.wordEn,
-                keywords: gs.keywords || []
-              });
+              const aiResult = await this.aiJudge.evaluateDrawing(
+                sub.image,
+                {
+                  it: gs.wordIt,
+                  en: gs.wordEn,
+                  keywords: gs.keywords || []
+                },
+                this.wordBank
+              );
               const attemptsScore = this.computeAttemptsScore(gs);
               const rawAvg = (attemptsScore + aiResult.score) / 2;
               const averageScore = Number(rawAvg.toFixed(1));
@@ -2130,7 +2021,7 @@
             }
           }
 
-          document.getElementById("resultsSubtitleBadge").textContent = "Media Tentativi + AI";
+          document.getElementById("resultsSubtitleBadge").textContent = "Media Tentativi + CLIP";
           document.getElementById("resultsMainTitle").textContent = gs.winnerName
             ? `🎄 ${gs.winnerName} ha indovinato! Voto medio: ${combined ? combined.averageScore : "..."}/10`
             : `Tempo scaduto! Voto medio: ${combined ? combined.averageScore : "..."}/10`;
@@ -2138,7 +2029,7 @@
           gallery.innerHTML = submissions.map(sub => {
             const avgDisplay = combined ? `${combined.averageScore}/10` : "Calcolo...";
             const breakdownText = combined
-              ? `Tentativi: <strong>${combined.attemptsScore}/10</strong> · AI: <strong>${combined.aiScore}/10</strong> · Media: <strong>${combined.averageScore}/10</strong>`
+              ? `Tentativi: <strong>${combined.attemptsScore}/10</strong> · CLIP: <strong>${combined.aiScore}/10</strong> · Media: <strong>${combined.averageScore}/10</strong>`
               : "Analisi del disegno natalizio in corso...";
             const commentText = combined?.aiComment || "";
 
