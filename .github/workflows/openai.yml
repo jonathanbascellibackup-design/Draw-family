@@ -1,16 +1,68 @@
+
 name: OpenAI test
 
 on:
   workflow_dispatch:
+    inputs:
+      image_url:
+        description: "URL pubblico dell'immagine da valutare"
+        required: true
+        type: string
+      context:
+        description: "Informazioni aggiuntive sulla valutazione"
+        required: false
+        type: string
 
 jobs:
-  test:
+  evaluate:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Test OpenAI
+      - name: Evaluate image with OpenAI
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          IMAGE_URL: ${{ inputs.image_url }}
+          CONTEXT: ${{ inputs.context }}
         run: |
-          curl https://api.openai.com/v1/models \
-            -H "Authorization: Bearer $OPENAI_API_KEY"
+          set -e
+
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "ERRORE: Secret OPENAI_API_KEY mancante."
+            exit 1
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg image "$IMAGE_URL" \
+            --arg context "$CONTEXT" \
+            '{
+              model: "gpt-4o-mini",
+              messages: [
+                {
+                  role: "user",
+                  content: [
+                    {
+                      type: "text",
+                      text: ("Valuta attentamente questa immagine. " + $context)
+                    },
+                    {
+                      type: "image_url",
+                      image_url: {
+                        url: $image
+                      }
+                    }
+                  ]
+                }
+              ],
+              max_tokens: 500
+            }')
+
+          echo "Invio immagine a OpenAI..."
+
+          RESPONSE=$(curl -sS --fail-with-body \
+            https://api.openai.com/v1/chat/completions \
+            -H "Authorization: Bearer $OPENAI_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD")
+
+          echo "Risposta OpenAI:"
+          echo "$RESPONSE" | jq -r '.choices[0].message.content'
