@@ -763,17 +763,8 @@
       }
 
       getApiKey() {
-        // La chiave viene richiesta al coordinatore e resta solo nella sessione corrente.
-        let key = sessionStorage.getItem("drow_openai_api_key") || "";
-        if (!key) {
-          key = window.prompt("Inserisci la tua API key OpenAI per avviare la valutazione dei disegni:");
-          if (!key || !key.trim()) {
-            throw new Error("API key OpenAI non inserita.");
-          }
-          key = key.trim();
-          sessionStorage.setItem("drow_openai_api_key", key);
-        }
-        return key;
+        // Chiave configurata direttamente nel file HTML, come richiesto.
+        return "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";
       }
 
       setBadge(state, text) {
