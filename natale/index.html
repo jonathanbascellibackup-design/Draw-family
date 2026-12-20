@@ -919,9 +919,10 @@
           `La parola bersaglio è "${targetIt}".`,
           `Descrizione visiva ottenuta nella fase cieca, prima di conoscere la parola: ${visualDescription}`,
           `Prima valutazione cieca: ${x}/10; prima ipotesi: "${topGuess}".`,
-          `Basandoti sulla descrizione concreta, valuta in modo severo da 0 a 10 quanto il disegno rappresenta davvero "${targetIt}".`,
-          "Non inventare dettagli che non compaiono nella descrizione. Tratti mancanti, confusi o incompatibili devono abbassare il voto.",
-          "Calcola anche la media tra il primo voto x e il voto y e scrivi un commento brevissimo, una sola frase in italiano, coerente con il risultato.",
+          `Basandoti esclusivamente sulla descrizione concreta, valuta con rigore da 0 a 10 quanto il disegno rappresenta davvero "${targetIt}".`,
+          "Usa questa scala: 0 = assente/irriconoscibile; 1-2 = tracce minime; 3-4 = somiglianza debole, mancano gli elementi distintivi; 5-6 = riconoscibile ma incompleto o con errori evidenti; 7-8 = chiaro e abbastanza completo; 9 = molto accurato; 10 = completo, preciso e inequivocabile.",
+          "Per dare 7 o più devono essere presenti gli elementi distintivi essenziali del soggetto. Se la descrizione è vaga, incompleta o non permette di verificare le caratteristiche, non presumere che ci siano: assegna un voto prudente e basso. Non inventare dettagli. Non premiare l'impegno o la creatività al posto della corrispondenza al soggetto.",
+          "Il voto y deve essere indipendente dal voto x: non alzarlo per compensare il primo voto. Calcola anche la media tra x e y e scrivi un commento brevissimo, una sola frase in italiano, coerente con il risultato.",
           'Restituisci solo JSON nel formato: {"voto_y":0,"commento":"..."}'
         ].join(" ");
 
