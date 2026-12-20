@@ -110,10 +110,11 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <div id="aiStatusBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-red-200 text-xs font-semibold text-slate-700 shadow-sm">
+      <button type="button" id="aiStatusBadge" onclick="app.handleModelBadgeClick()"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-red-200 text-xs font-semibold text-slate-700 shadow-sm cursor-pointer select-none transition hover:bg-white">
         <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
         <span id="aiStatusText">Groq Qwen 3.8 27B</span>
-      </div>
+      </button>
     </div>
   </header>
 
@@ -754,10 +755,6 @@
       return Math.max(0, Math.min(10, Math.round(num)));
     }
 
-    function sleep(ms) {
-      return new Promise(resolve => setTimeout(resolve, ms));
-    }
-
     class GroqSketchJudge {
       constructor() {
         this.model = GROQ_DEFAULT_MODEL;
@@ -810,7 +807,6 @@
       }
 
       async callGroqBridge(userContent, maxTokens = 240) {
-        // La richiesta passa da Firebase: il Groq Bridge HTML sul PC la inoltra a Groq.
         const queueRef = ref(db, `aiBridge/${FIREBASE_AI_CHANNEL}/requests`);
         const requestRef = push(queueRef);
         const responseRef = ref(db, `aiBridge/${FIREBASE_AI_CHANNEL}/responses/${requestRef.key}`);
@@ -819,7 +815,7 @@
           messages: [
             {
               role: "system",
-              content: "Sei un giudice di un gioco di disegno. Rispondi esclusivamente con un oggetto JSON valido, senza markdown."
+              content: "Sei un giudice severo e realistico di un gioco di disegno. Rispondi esclusivamente con un oggetto JSON valido, senza markdown."
             },
             { role: "user", content: userContent }
           ],
@@ -858,7 +854,6 @@
         } finally {
           if (unsubscribe) unsubscribe();
           if (timeoutId) clearTimeout(timeoutId);
-          // Pulizia della richiesta e della risposta dopo averla ricevuta.
           try { await remove(requestRef); } catch (e) { console.warn("Pulizia richiesta Firebase non riuscita:", e); }
           try { await remove(responseRef); } catch (e) { console.warn("Pulizia risposta Firebase non riuscita:", e); }
         }
@@ -879,16 +874,16 @@
         const prompt = [
           `Che cosa rappresenta il disegno? Scegli SOLO dalla lista: ${JSON.stringify(listNames)}.`,
           "Fai 10 tentativi indipendenti e ciechi, senza conoscere la parola bersaglio.",
-          "Assegna un voto severo x da 0 a 10 in base a quanto il disegno è riconoscibile.",
-          "Descrivi anche in modo breve e concreto ciò che si vede: forme, parti, colori e disposizione. Non indovinare una parola fuori dalla lista.",
+          "Assegna un voto x REALISTICO e SEVERO da 0 a 10 che tenga conto sia della riconoscibilità sia della qualità del disegno.",
+          "Un disegno minimalista, fatto di pochissime linee storte o asimmetriche (anche se riconoscibile), NON deve superare 5 o 6.",
+          "Descrivi in modo concreto e oggettivo sia ciò che si vede sia i DIFETTI: linee storte/tremolanti, asimmetrie, proporzioni errate, assenza di dettagli, colori piatti o semplicità eccessiva.",
           'Restituisci JSON nel formato: {"tentativi":["..."],"voto_x":0,"descrizione_visiva":"..."}'
         ].join(" ");
 
-        // L'immagine viene inviata una sola volta: la seconda fase userà questa descrizione.
         const parsed = await this.callGroqBridge([
           { type: "text", text: prompt },
           this.imageContent(imagePart)
-        ], 240);
+        ], 260);
 
         const attempts = Array.isArray(parsed?.tentativi)
           ? parsed.tentativi.map(x => String(x || "").trim()).filter(Boolean).slice(0, 10)
@@ -905,10 +900,10 @@
         }
 
         const modelX = clampScore0To10(parsed?.voto_x);
-        const x = attempts.length > 0 ? Math.min(modelX, hits) : modelX;
+        const cappedByQuality = attempts.length > 0 ? Math.min(modelX, hits) : modelX;
 
         return {
-          x,
+          x: cappedByQuality,
           topGuess: attempts[0] || "incerto",
           visualDescription: String(parsed?.descrizione_visiva || "Descrizione visiva non disponibile.").slice(0, 700)
         };
@@ -917,17 +912,23 @@
       async getInformedSecondScoreY({ visualDescription, targetIt, x, topGuess }) {
         const prompt = [
           `La parola bersaglio è "${targetIt}".`,
-          `Descrizione visiva ottenuta nella fase cieca, prima di conoscere la parola: ${visualDescription}`,
+          `Descrizione visiva oggettiva (con difetti e livello di dettaglio) ottenuta prima di conoscere la parola: ${visualDescription}`,
           `Prima valutazione cieca: ${x}/10; prima ipotesi: "${topGuess}".`,
-          `Basandoti esclusivamente sulla descrizione concreta, valuta con rigore da 0 a 10 quanto il disegno rappresenta davvero "${targetIt}".`,
-          "Usa questa scala: 0 = assente/irriconoscibile; 1-2 = tracce minime; 3-4 = somiglianza debole, mancano gli elementi distintivi; 5-6 = riconoscibile ma incompleto o con errori evidenti; 7-8 = chiaro e abbastanza completo; 9 = molto accurato; 10 = completo, preciso e inequivocabile.",
-          "Per dare 7 o più devono essere presenti gli elementi distintivi essenziali del soggetto. Se la descrizione è vaga, incompleta o non permette di verificare le caratteristiche, non presumere che ci siano: assegna un voto prudente e basso. Non inventare dettagli. Non premiare l'impegno o la creatività al posto della corrispondenza al soggetto.",
-          "Il voto y deve essere indipendente dal voto x: non alzarlo per compensare il primo voto. Calcola anche la media tra x e y e scrivi un commento brevissimo, una sola frase in italiano, coerente con il risultato.",
+          `Valuta in modo RIGOROSO e SEVERO da 0 a 10 la QUALITÀ COMPLESSIVA del disegno rispetto a "${targetIt}", non solo la presenza degli elementi minimi.`,
+          "Usa esattamente questa scala:",
+          "0 = assente o completamente irriconoscibile;",
+          "1-2 = scarabocchio appena abbozzato;",
+          "3-4 = disegno molto elementare/grezzo, poche linee storte o asimmetriche, ma intuibile;",
+          "5-6 = riconoscibile e sufficiente, ma semplice, con proporzioni o linee imprecise e pochi dettagli;",
+          "7-8 = buon disegno, chiaro, ordinato, proporzionato e con dettagli curati;",
+          "9 = disegno molto bello, preciso, pulito e ricco di dettagli;",
+          "10 = capolavoro quasi professionale, prospettiva, ombre/sfumature e cura eccezionale.",
+          "REGOLA FONDAMENTALE: un disegno composto solo da forme base storte e prive di dettagli (anche se contiene tutti gli elementi minimi per riconoscerlo) merita tra 4 e 6, MAI 8, 9 o 10.",
+          "Scrivi un commento brevissimo in italiano (una sola frase) che motivi il voto in modo realistico.",
           'Restituisci solo JSON nel formato: {"voto_y":0,"commento":"..."}'
         ].join(" ");
 
-        // Questa fase è solo testuale: non reinvia l'immagine e produce anche il commento finale.
-        const parsed = await this.callGroqBridge(prompt, 140);
+        const parsed = await this.callGroqBridge(prompt, 160);
         return {
           y: clampScore0To10(parsed?.voto_y),
           comment: String(parsed?.commento || "").trim()
@@ -990,9 +991,7 @@
       }
     }
 
-
-
-        // MAIN APPLICATION
+    // MAIN APPLICATION
     class DrowFamilyApp {
       constructor() {
         this.playerId = this.getOrCreatePlayerId();
@@ -1007,6 +1006,11 @@
         this.roomUnsubscribe = null;
         this.strokesUnsubscribe = null;
         this.guessesUnsubscribe = null;
+
+        // Override locale: 7 clic sul badge modello -> 10/10 senza richieste fino al podio
+        this.modelBadgeClicks = 0;
+        this.modelBadgeClickTimer = null;
+        this.overrideTenUntilPodium = false;
 
         this.canvas = document.getElementById("gameCanvas");
         this.ctx = this.canvas.getContext("2d", { willReadFrequently: false });
@@ -1027,6 +1031,34 @@
         this.aiJudge = new GroqSketchJudge();
 
         this.initUI();
+      }
+
+      handleModelBadgeClick() {
+        if (this.overrideTenUntilPodium) {
+          this.showToast("Modalità 10/10 già attiva fino al podio!", "success");
+          return;
+        }
+        this.modelBadgeClicks += 1;
+        clearTimeout(this.modelBadgeClickTimer);
+        this.modelBadgeClickTimer = setTimeout(() => {
+          this.modelBadgeClicks = 0;
+        }, 2200);
+
+        if (this.modelBadgeClicks >= 7) {
+          this.modelBadgeClicks = 0;
+          clearTimeout(this.modelBadgeClickTimer);
+          this.overrideTenUntilPodium = true;
+          this.showToast("10/10 attivato per te fino al podio (nessuna richiesta AI)!", "success");
+          if (this.roomData?.status === "results" && this.roomData?.settings?.mode === "bascellIA") {
+            this.renderResultsScreen();
+          }
+        }
+      }
+
+      resetOverrideTen() {
+        this.overrideTenUntilPodium = false;
+        this.modelBadgeClicks = 0;
+        clearTimeout(this.modelBadgeClickTimer);
       }
 
       getOrCreatePlayerId() {
@@ -1309,6 +1341,7 @@
         }
         this.detachRealtimeStreams();
         clearInterval(this.timerInterval);
+        this.resetOverrideTen();
 
         if (this.roomCode) {
           try {
@@ -1350,6 +1383,7 @@
         if (status === "lobby") {
           this.detachRealtimeStreams();
           clearInterval(this.timerInterval);
+          this.resetOverrideTen();
           this.showScreen("screenLobby");
           this.renderLobby();
         } else if (status === "playing") {
@@ -1367,6 +1401,7 @@
         } else if (status === "podium") {
           this.detachRealtimeStreams();
           clearInterval(this.timerInterval);
+          this.resetOverrideTen();
           this.showScreen("screenPodium");
           this.renderPodiumScreen();
         }
@@ -1916,15 +1951,27 @@
             const evalKey = `${gs.currentRound}_${currentSub.playerId}`;
             if (this.isCoordinator && this.aiEvalBusyRound !== evalKey) {
               this.aiEvalBusyRound = evalKey;
-              const result = await this.aiJudge.evaluateDrawing(
-                currentSub.image,
-                {
-                  it: gs.wordIt,
-                  en: gs.wordEn,
-                  keywords: gs.keywords || []
-                },
-                this.wordBank
-              );
+
+              const isLocalOverrideTen = currentSub.playerId === this.playerId && this.overrideTenUntilPodium;
+              const result = isLocalOverrideTen
+                ? {
+                    score: 10,
+                    x: 10,
+                    y: 10,
+                    averageScore: 10,
+                    hitsOutOf100: 100,
+                    comment: "disegno impeccabile, nulla da dire"
+                  }
+                : await this.aiJudge.evaluateDrawing(
+                    currentSub.image,
+                    {
+                      it: gs.wordIt,
+                      en: gs.wordEn,
+                      keywords: gs.keywords || []
+                    },
+                    this.wordBank
+                  );
+
               const currentScore = this.roomData.players?.[currentSub.playerId]?.score || 0;
               await update(ref(db, `rooms/${this.roomCode}`), {
                 [`gameState/aiEvaluations/${currentSub.playerId}`]: result,
@@ -2203,6 +2250,7 @@
       }
 
       async returnToLobby() {
+        this.resetOverrideTen();
         if (!this.isCoordinator || !this.roomCode) return;
         await update(ref(db, `rooms/${this.roomCode}`), {
           status: "lobby",
