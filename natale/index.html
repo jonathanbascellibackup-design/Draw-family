@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drow Family - Edizione Natalizia con OpenAI</title>
+  <title>Drow Family - Edizione Natalizia con Groq</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -105,14 +105,14 @@
         <h1 class="font-display text-xl sm:text-2xl font-bold bg-gradient-to-r from-red-700 via-rose-600 to-emerald-700 bg-clip-text text-transparent leading-none">
           Drow Family · Natale
         </h1>
-        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con OpenAI GPT-4o mini</span>
+        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con Groq Qwen 3.8 27B</span>
       </div>
     </div>
 
     <div class="flex items-center gap-2">
       <div id="aiStatusBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-red-200 text-xs font-semibold text-slate-700 shadow-sm">
         <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-        <span id="aiStatusText">OpenAI GPT-4o mini</span>
+        <span id="aiStatusText">Groq Qwen 3.8 27B</span>
       </div>
     </div>
   </header>
@@ -524,7 +524,7 @@
         <div id="aiSpotlightStage" class="hidden max-w-xl mx-auto">
           <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-red-700 mb-2.5 px-1">
             <span id="aiSpotlightCounter">Disegno 1 di 1</span>
-            <span id="aiSpotlightStatus">Analisi OpenAI in corso...</span>
+            <span id="aiSpotlightStatus">Analisi Groq in corso...</span>
           </div>
           <div id="aiSpotlightCard"></div>
         </div>
@@ -597,7 +597,7 @@
 
     const IMAGES_FOLDER = "immages";
     const WORDS_JSON_FILE = "parole-natale.json";
-    const OPENAI_MODEL = "gpt-4o-mini";
+    const GROQ_DEFAULT_MODEL = "qwen/qwen3.8-27b";
     const FIREBASE_AI_CHANNEL = "123456789123456789123456789123456789123456789123456789jo";
 
     const firebaseConfig = {
@@ -758,9 +758,9 @@
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    class OpenAISketchJudge {
+    class GroqSketchJudge {
       constructor() {
-        this.model = OPENAI_MODEL;
+        this.model = GROQ_DEFAULT_MODEL;
       }
 
       setBadge(state, text) {
@@ -785,13 +785,13 @@
         };
       }
 
-      formatOpenAIDiagnostic(err, extra = {}) {
+      formatGroqDiagnostic(err, extra = {}) {
         const lines = [
           `Errore: ${err?.name || "Error"}`,
           `Messaggio: ${err?.message || String(err)}`,
           `Fase: ${extra.phase || err?.phase || "non determinata"}`,
-          `Trasporto: Firebase Realtime Database → worker Python → OpenAI`,
-          `Modello: ${this.model}`,
+          `Trasporto: Firebase Realtime Database → Groq Bridge HTML → Groq API`,
+          `Modello richiesto: ${this.model} (il Bridge seleziona il modello effettivo)`,
           `Pagina: ${location.href}`,
           `Origine: ${location.origin}`,
           `Connessione browser (navigator.onLine): ${navigator.onLine}`,
@@ -809,8 +809,8 @@
         return lines.join("\n");
       }
 
-      async callOpenAI(userContent, maxTokens = 240) {
-        // La richiesta passa da Firebase: il worker Python sul PC la inoltra a OpenAI.
+      async callGroqBridge(userContent, maxTokens = 240) {
+        // La richiesta passa da Firebase: il Groq Bridge HTML sul PC la inoltra a Groq.
         const queueRef = ref(db, `aiBridge/${FIREBASE_AI_CHANNEL}/requests`);
         const requestRef = push(queueRef);
         const responseRef = ref(db, `aiBridge/${FIREBASE_AI_CHANNEL}/responses/${requestRef.key}`);
@@ -846,12 +846,12 @@
               if (unsubscribe) unsubscribe();
               fn(value);
             };
-            timeoutId = setTimeout(() => finish(reject, new Error("Timeout: il PC Python non ha risposto entro 4 minuti. Controlla che il worker sia avviato.")), 240000);
+            timeoutId = setTimeout(() => finish(reject, new Error("Timeout: il Groq Bridge HTML non ha risposto entro 4 minuti. Controlla che la scheda del bridge sia aperta e connessa a Firebase.")), 240000);
             unsubscribe = onValue(responseRef, snapshot => {
               if (!snapshot.exists()) return;
               const response = snapshot.val();
               if (response?.status === "done") finish(resolve, response.result || {});
-              else if (response?.status === "error") finish(reject, new Error(response.error || "Errore restituito dal server Python."));
+              else if (response?.status === "error") finish(reject, new Error(response.error || "Errore restituito dal Groq Bridge."));
             }, error => finish(reject, error));
           });
           return result;
@@ -880,10 +880,12 @@
           `Che cosa rappresenta il disegno? Scegli SOLO dalla lista: ${JSON.stringify(listNames)}.`,
           "Fai 10 tentativi indipendenti e ciechi, senza conoscere la parola bersaglio.",
           "Assegna un voto severo x da 0 a 10 in base a quanto il disegno è riconoscibile.",
-          'Restituisci JSON nel formato: {"tentativi":["..."],"voto_x":0}'
+          "Descrivi anche in modo breve e concreto ciò che si vede: forme, parti, colori e disposizione. Non indovinare una parola fuori dalla lista.",
+          'Restituisci JSON nel formato: {"tentativi":["..."],"voto_x":0,"descrizione_visiva":"..."}'
         ].join(" ");
 
-        const parsed = await this.callOpenAI([
+        // L'immagine viene inviata una sola volta: la seconda fase userà questa descrizione.
+        const parsed = await this.callGroqBridge([
           { type: "text", text: prompt },
           this.imageContent(imagePart)
         ], 240);
@@ -907,38 +909,28 @@
 
         return {
           x,
-          topGuess: attempts[0] || "incerto"
+          topGuess: attempts[0] || "incerto",
+          visualDescription: String(parsed?.descrizione_visiva || "Descrizione visiva non disponibile.").slice(0, 700)
         };
       }
 
-      async getInformedSecondScoreY(imagePart, targetIt) {
+      async getInformedSecondScoreY({ visualDescription, targetIt, x, topGuess }) {
         const prompt = [
           `La parola bersaglio è "${targetIt}".`,
-          `Valuta in modo severo da 0 a 10 quanto il disegno rappresenta davvero "${targetIt}".`,
-          "Tratti confusi, incompleti o poco riconoscibili devono ricevere un voto basso.",
-          'Restituisci solo JSON nel formato: {"voto_y":0}'
+          `Descrizione visiva ottenuta nella fase cieca, prima di conoscere la parola: ${visualDescription}`,
+          `Prima valutazione cieca: ${x}/10; prima ipotesi: "${topGuess}".`,
+          `Basandoti sulla descrizione concreta, valuta in modo severo da 0 a 10 quanto il disegno rappresenta davvero "${targetIt}".`,
+          "Non inventare dettagli che non compaiono nella descrizione. Tratti mancanti, confusi o incompatibili devono abbassare il voto.",
+          "Calcola anche la media tra il primo voto x e il voto y e scrivi un commento brevissimo, una sola frase in italiano, coerente con il risultato.",
+          'Restituisci solo JSON nel formato: {"voto_y":0,"commento":"..."}'
         ].join(" ");
 
-        const parsed = await this.callOpenAI([
-          { type: "text", text: prompt },
-          this.imageContent(imagePart)
-        ], 100);
-
-        return clampScore0To10(parsed?.voto_y);
-      }
-
-      async generateCommentAfterScoreAndAnswer({ averageScore, x, y, targetWord, topGuess }) {
-        const prompt = [
-          `Risposta esatta: "${targetWord}".`,
-          `Primo voto cieco: ${x}/10 (prima ipotesi: "${topGuess}").`,
-          `Secondo voto con parola rivelata: ${y}/10. Media finale: ${averageScore}/10.`,
-          "Scrivi un commento brevissimo, una sola frase in italiano, coerente con il voto.",
-          'Restituisci solo JSON nel formato: {"commento":"..."}'
-        ].join(" ");
-
-        const parsed = await this.callOpenAI(prompt, 120);
-        const comment = String(parsed?.commento || "").trim();
-        return comment || `Media ${averageScore}/10 (x=${x}, y=${y}) per "${targetWord}".`;
+        // Questa fase è solo testuale: non reinvia l'immagine e produce anche il commento finale.
+        const parsed = await this.callGroqBridge(prompt, 140);
+        return {
+          y: clampScore0To10(parsed?.voto_y),
+          comment: String(parsed?.commento || "").trim()
+        };
       }
 
       async evaluateDrawing(dataUrl, targetWordObj, jsonWordList = FALLBACK_WORD_BANK) {
@@ -956,29 +948,24 @@
           };
         }
 
-        this.setBadge("loading", "OpenAI: valutazione (x+y)/2...");
+        this.setBadge("loading", "Groq: valutazione (x+y)/2...");
         try {
           const list = Array.isArray(jsonWordList) && jsonWordList.length > 0
             ? jsonWordList
             : FALLBACK_WORD_BANK;
 
-          const { x, topGuess } = await this.getBlindFirstScoreX(imagePart, list, targetIt);
-          const y = await this.getInformedSecondScoreY(imagePart, targetIt);
+          const { x, topGuess, visualDescription } = await this.getBlindFirstScoreX(imagePart, list, targetIt);
+          const informed = await this.getInformedSecondScoreY({ visualDescription, targetIt, x, topGuess });
+          const y = informed.y;
 
           const rawAvg = (x + y) / 2;
           const averageScore = Number(rawAvg.toFixed(1));
           const pointsScore = Math.round(rawAvg);
           const hitsOutOf100 = Math.round(averageScore * 10);
 
-          const comment = await this.generateCommentAfterScoreAndAnswer({
-            averageScore,
-            x,
-            y,
-            targetWord: targetIt,
-            topGuess
-          });
+          const comment = informed.comment || `Media ${averageScore}/10 (x=${x}, y=${y}) per "${targetIt}".`;
 
-          this.setBadge("ready", "OpenAI GPT-4o mini");
+          this.setBadge("ready", "Groq Qwen 3.8 27B");
           return {
             score: pointsScore,
             x,
@@ -988,15 +975,15 @@
             comment
           };
         } catch (err) {
-          console.error("Errore valutazione OpenAI:", err);
-          this.setBadge("error", "OpenAI: errore");
+          console.error("Errore valutazione Groq:", err);
+          this.setBadge("error", "Groq: errore");
           return {
             score: 0,
             x: 0,
             y: 0,
             averageScore: 0,
             hitsOutOf100: 0,
-            comment: `VALUTAZIONE AI NON RIUSCITA\n\n${this.formatOpenAIDiagnostic(err, { phase: err?.phase, attempt: err?.attempt })}`
+            comment: `VALUTAZIONE AI NON RIUSCITA\n\n${this.formatGroqDiagnostic(err, { phase: err?.phase, attempt: err?.attempt })}`
           };
         }
       }
@@ -1036,7 +1023,7 @@
         this.hasSubmittedCurrentRound = false;
         this.aiEvalBusyRound = null;
         this.indovinatePointsAwardedRound = null;
-        this.aiJudge = new OpenAISketchJudge();
+        this.aiJudge = new GroqSketchJudge();
 
         this.initUI();
       }
@@ -1873,7 +1860,7 @@
         if (mode === "bascellIA") {
           spotlightStage.classList.remove("hidden");
           gallery.classList.add("hidden");
-          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione OpenAI Media (x+y)/2";
+          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione Groq Media (x+y)/2";
           document.getElementById("resultsMainTitle").textContent = "Verdetto Natalizio di bascellIA";
 
           const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
@@ -1909,7 +1896,7 @@
           const ev = aiEvals[currentSub.playerId];
 
           if (!ev) {
-            document.getElementById("aiSpotlightStatus").textContent = "OpenAI: calcolo dei voti x e y in corso...";
+            document.getElementById("aiSpotlightStatus").textContent = "Groq: calcolo dei voti x e y in corso...";
             document.getElementById("aiSpotlightCard").innerHTML = `
               <div class="rounded-3xl border-2 border-red-200 bg-red-50/60 p-6 text-center space-y-4">
                 <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
@@ -1918,7 +1905,7 @@
                 </div>
                 <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-red-100 mx-auto" />
                 <div class="font-display font-bold text-red-800 text-base">
-                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>OpenAI sta assegnando voto x (cieco) e voto y (con parola)...
+                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>Groq sta assegnando voto x (cieco) e voto y (con parola)...
                 </div>
               </div>
             `;
