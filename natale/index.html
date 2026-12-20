@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Drow Family - Edizione Natalizia con Gemini</title>
+  <title>Drow Family - Edizione Natalizia con OpenAI</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -105,14 +105,14 @@
         <h1 class="font-display text-xl sm:text-2xl font-bold bg-gradient-to-r from-red-700 via-rose-600 to-emerald-700 bg-clip-text text-transparent leading-none">
           Drow Family · Natale
         </h1>
-        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con Gemini Flash-Lite</span>
+        <span class="text-[11px] font-medium text-emerald-800">Edizione delle Feste con OpenAI GPT-4o mini</span>
       </div>
     </div>
 
     <div class="flex items-center gap-2">
       <div id="aiStatusBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-red-200 text-xs font-semibold text-slate-700 shadow-sm">
         <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-        <span id="aiStatusText">Gemini Flash-Lite</span>
+        <span id="aiStatusText">OpenAI GPT-4o mini</span>
       </div>
     </div>
   </header>
@@ -524,7 +524,7 @@
         <div id="aiSpotlightStage" class="hidden max-w-xl mx-auto">
           <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-red-700 mb-2.5 px-1">
             <span id="aiSpotlightCounter">Disegno 1 di 1</span>
-            <span id="aiSpotlightStatus">Analisi Gemini in corso...</span>
+            <span id="aiSpotlightStatus">Analisi OpenAI in corso...</span>
           </div>
           <div id="aiSpotlightCard"></div>
         </div>
@@ -597,8 +597,8 @@
 
     const IMAGES_FOLDER = "immages";
     const WORDS_JSON_FILE = "parole-natale.json";
-    const GEMINI_API_KEY = "AQ.Ab8RN6ICoSmNuHiNDVPtMYfHSBwr-U_Yozq-wf8zJt1b_TqP3Q";
-    const GEMINI_MODEL = "gemini-3.5-flash-lite";
+    const OPENAI_MODEL = "gpt-4o-mini";
+    const FIREBASE_AI_CHANNEL = "123456789123456789123456789123456789123456789123456789jo";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDBhW0PTKz2BepkK4a0EqHuye9k8Gei2Dc",
@@ -758,10 +758,9 @@
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    class GeminiFlashLiteSketchJudge {
+    class OpenAISketchJudge {
       constructor() {
-        this.apiKey = GEMINI_API_KEY;
-        this.model = GEMINI_MODEL;
+        this.model = OPENAI_MODEL;
       }
 
       setBadge(state, text) {
@@ -775,85 +774,119 @@
         else dot.className += "bg-rose-500";
       }
 
-      parseBase64Jpeg(dataUrl) {
+      parseBase64Image(dataUrl) {
         if (!dataUrl || typeof dataUrl !== "string") return null;
         const parts = dataUrl.split(",");
         if (parts.length !== 2) return null;
-        const mimeMatch = parts[0].match(/data:(.*?);base64/);
+        const mimeMatch = parts[0].match(/data:(.*?);base64/i);
         return {
           mimeType: mimeMatch?.[1] || "image/jpeg",
           data: parts[1]
         };
       }
 
-      async callGemini(contents, maxOutputTokens = 240) {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
-        const maxRetries = 4;
-
-        for (let attempt = 0; attempt <= maxRetries; attempt++) {
-          if (attempt > 0) {
-            this.setBadge("loading", `Gemini: Riprovo (${attempt}/${maxRetries})...`);
-          }
-          try {
-            const res = await fetch(endpoint, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": this.apiKey
-              },
-              body: JSON.stringify({
-                contents,
-                generationConfig: {
-                  temperature: 0.2,
-                  maxOutputTokens,
-                  responseMimeType: "application/json"
-                }
-              })
-            });
-
-            if (res.ok) {
-              const json = await res.json();
-              const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-              const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-              return JSON.parse(cleaned);
-            }
-
-            const isTransient = res.status === 429 || res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504;
-            const errText = await res.text().catch(() => "");
-            if (isTransient && attempt < maxRetries) {
-              const delayMs = 650 * Math.pow(2, attempt) + Math.floor(Math.random() * 250);
-              await sleep(delayMs);
-              continue;
-            }
-            throw new Error(`Gemini HTTP ${res.status}: ${errText.slice(0, 140)}`);
-          } catch (err) {
-            if (attempt < maxRetries) {
-              const delayMs = 650 * Math.pow(2, attempt) + Math.floor(Math.random() * 250);
-              await sleep(delayMs);
-              continue;
-            }
-            throw err;
-          }
+      formatOpenAIDiagnostic(err, extra = {}) {
+        const lines = [
+          `Errore: ${err?.name || "Error"}`,
+          `Messaggio: ${err?.message || String(err)}`,
+          `Fase: ${extra.phase || err?.phase || "non determinata"}`,
+          `Trasporto: Firebase Realtime Database → worker Python → OpenAI`,
+          `Modello: ${this.model}`,
+          `Pagina: ${location.href}`,
+          `Origine: ${location.origin}`,
+          `Connessione browser (navigator.onLine): ${navigator.onLine}`,
+          `Contesto HTTPS sicuro: ${window.isSecureContext}`,
+          `Tentativo: ${extra.attempt ?? "n/d"}`,
+          `Data/ora: ${new Date().toISOString()}`
+        ];
+        if (err?.httpStatus) lines.push(`HTTP status: ${err.httpStatus} ${err.httpStatusText || ""}`.trim());
+        if (err?.responseBody) lines.push(`Corpo completo della risposta: ${err.responseBody}`);
+        if (err?.cause) lines.push(`Causa: ${err.cause.message || String(err.cause)}`);
+        if (err?.stack) lines.push(`Stack: ${err.stack}`);
+        if (err?.name === "TypeError" && /fetch/i.test(err?.message || "")) {
+          lines.push("Nota: il browser non ha esposto una risposta HTTP. Possibili cause: blocco CORS/preflight OPTIONS, rete/DNS, VPN o estensione che blocca la richiesta. In questo caso JavaScript non può leggere lo status o il corpo che il browser ha nascosto.");
         }
+        return lines.join("\n");
+      }
+
+      async callOpenAI(userContent, maxTokens = 240) {
+        // La richiesta passa da Firebase: il worker Python sul PC la inoltra a OpenAI.
+        const queueRef = ref(db, `aiBridge/${FIREBASE_AI_CHANNEL}/requests`);
+        const requestRef = push(queueRef);
+        const responseRef = ref(db, `aiBridge/${FIREBASE_AI_CHANNEL}/responses/${requestRef.key}`);
+        const requestPayload = {
+          model: this.model,
+          messages: [
+            {
+              role: "system",
+              content: "Sei un giudice di un gioco di disegno. Rispondi esclusivamente con un oggetto JSON valido, senza markdown."
+            },
+            { role: "user", content: userContent }
+          ],
+          response_format: { type: "json_object" },
+          temperature: 0.2,
+          max_tokens: maxTokens
+        };
+
+        let unsubscribe = null;
+        let timeoutId = null;
+        try {
+          await set(requestRef, {
+            status: "pending",
+            createdAt: Date.now(),
+            payload: requestPayload
+          });
+
+          const result = await new Promise((resolve, reject) => {
+            let finished = false;
+            const finish = (fn, value) => {
+              if (finished) return;
+              finished = true;
+              if (timeoutId) clearTimeout(timeoutId);
+              if (unsubscribe) unsubscribe();
+              fn(value);
+            };
+            timeoutId = setTimeout(() => finish(reject, new Error("Timeout: il PC Python non ha risposto entro 4 minuti. Controlla che il worker sia avviato.")), 240000);
+            unsubscribe = onValue(responseRef, snapshot => {
+              if (!snapshot.exists()) return;
+              const response = snapshot.val();
+              if (response?.status === "done") finish(resolve, response.result || {});
+              else if (response?.status === "error") finish(reject, new Error(response.error || "Errore restituito dal server Python."));
+            }, error => finish(reject, error));
+          });
+          return result;
+        } finally {
+          if (unsubscribe) unsubscribe();
+          if (timeoutId) clearTimeout(timeoutId);
+          // Pulizia della richiesta e della risposta dopo averla ricevuta.
+          try { await remove(requestRef); } catch (e) { console.warn("Pulizia richiesta Firebase non riuscita:", e); }
+          try { await remove(responseRef); } catch (e) { console.warn("Pulizia risposta Firebase non riuscita:", e); }
+        }
+      }
+
+      imageContent(imagePart) {
+        return {
+          type: "image_url",
+          image_url: {
+            url: `data:${imagePart.mimeType};base64,${imagePart.data}`,
+            detail: "high"
+          }
+        };
       }
 
       async getBlindFirstScoreX(imagePart, wordList, targetIt) {
         const listNames = wordList.map(w => w.it).slice(0, 60);
         const prompt = [
-          `Che è? Scegli SOLO dalla lista: ${JSON.stringify(listNames)}.`,
-          `Fai 10 tentativi ciechi e dai un voto severo x da 0 a 10 (solo se il disegno è davvero chiaro e riconoscibile dai tanti).`,
-          `Rispondi SOLO JSON: {"tentativi":["..."],"voto_x":0}`
+          `Che cosa rappresenta il disegno? Scegli SOLO dalla lista: ${JSON.stringify(listNames)}.`,
+          "Fai 10 tentativi indipendenti e ciechi, senza conoscere la parola bersaglio.",
+          "Assegna un voto severo x da 0 a 10 in base a quanto il disegno è riconoscibile.",
+          'Restituisci JSON nel formato: {"tentativi":["..."],"voto_x":0}'
         ].join(" ");
 
-        const parsed = await this.callGemini([
-          {
-            role: "user",
-            parts: [
-              { inlineData: imagePart },
-              { text: prompt }
-            ]
-          }
-        ], 220);
+        const parsed = await this.callOpenAI([
+          { type: "text", text: prompt },
+          this.imageContent(imagePart)
+        ], 240);
 
         const attempts = Array.isArray(parsed?.tentativi)
           ? parsed.tentativi.map(x => String(x || "").trim()).filter(Boolean).slice(0, 10)
@@ -862,7 +895,7 @@
         const normTarget = (targetIt || "").toLowerCase().trim();
         let hits = 0;
         for (const guess of attempts) {
-          const g = (guess || "").toLowerCase().trim();
+          const g = guess.toLowerCase().trim();
           if (!g) continue;
           if (g === normTarget || (normTarget.length > 3 && (g.includes(normTarget) || normTarget.includes(g)))) {
             hits++;
@@ -880,41 +913,37 @@
 
       async getInformedSecondScoreY(imagePart, targetIt) {
         const prompt = [
-          `Parola bersaglio: "${targetIt}". Guarda il disegno e valuta in modo severo e critico da 0 a 10 quanto il disegno rappresenta davvero "${targetIt}" (tratti abbozzati o confusi = voto basso).`,
-          `Rispondi SOLO JSON: {"voto_y":0}`
+          `La parola bersaglio è "${targetIt}".`,
+          `Valuta in modo severo da 0 a 10 quanto il disegno rappresenta davvero "${targetIt}".`,
+          "Tratti confusi, incompleti o poco riconoscibili devono ricevere un voto basso.",
+          'Restituisci solo JSON nel formato: {"voto_y":0}'
         ].join(" ");
 
-        const parsed = await this.callGemini([
-          {
-            role: "user",
-            parts: [
-              { inlineData: imagePart },
-              { text: prompt }
-            ]
-          }
-        ], 80);
+        const parsed = await this.callOpenAI([
+          { type: "text", text: prompt },
+          this.imageContent(imagePart)
+        ], 100);
 
         return clampScore0To10(parsed?.voto_y);
       }
 
       async generateCommentAfterScoreAndAnswer({ averageScore, x, y, targetWord, topGuess }) {
         const prompt = [
-          `Risposta esatta: "${targetWord}". Primo voto (cieco): ${x}/10 (ipotesi: "${topGuess}"). Secondo voto (con parola): ${y}/10. Media finale: ${averageScore}/10.`,
-          `Scrivi un commento brevissimo (1 frase in italiano) coerente con la media ${averageScore}/10.`,
-          `Rispondi SOLO JSON: {"commento":"..."}`
+          `Risposta esatta: "${targetWord}".`,
+          `Primo voto cieco: ${x}/10 (prima ipotesi: "${topGuess}").`,
+          `Secondo voto con parola rivelata: ${y}/10. Media finale: ${averageScore}/10.`,
+          "Scrivi un commento brevissimo, una sola frase in italiano, coerente con il voto.",
+          'Restituisci solo JSON nel formato: {"commento":"..."}'
         ].join(" ");
 
-        const parsed = await this.callGemini([
-          { role: "user", parts: [{ text: prompt }] }
-        ], 120);
-
+        const parsed = await this.callOpenAI(prompt, 120);
         const comment = String(parsed?.commento || "").trim();
         return comment || `Media ${averageScore}/10 (x=${x}, y=${y}) per "${targetWord}".`;
       }
 
       async evaluateDrawing(dataUrl, targetWordObj, jsonWordList = FALLBACK_WORD_BANK) {
         const targetIt = targetWordObj?.it || "soggetto natalizio";
-        const imagePart = this.parseBase64Jpeg(dataUrl);
+        const imagePart = this.parseBase64Image(dataUrl);
 
         if (!imagePart || !dataUrl || dataUrl.length < 1200) {
           return {
@@ -927,7 +956,7 @@
           };
         }
 
-        this.setBadge("loading", "Gemini: Valutazione (x+y)/2...");
+        this.setBadge("loading", "OpenAI: valutazione (x+y)/2...");
         try {
           const list = Array.isArray(jsonWordList) && jsonWordList.length > 0
             ? jsonWordList
@@ -949,7 +978,7 @@
             topGuess
           });
 
-          this.setBadge("ready", "Gemini Flash-Lite");
+          this.setBadge("ready", "OpenAI GPT-4o mini");
           return {
             score: pointsScore,
             x,
@@ -959,26 +988,23 @@
             comment
           };
         } catch (err) {
-          console.warn("Fallback locale per sovraccarico Gemini:", err.message);
-          this.setBadge("ready", "Gemini Flash-Lite");
-          // Fallback prudente e pulito quando il server AI è temporaneamente saturo
-          const approxX = 4;
-          const approxY = 5;
-          const rawAvg = (approxX + approxY) / 2;
-          const averageScore = Number(rawAvg.toFixed(1));
+          console.error("Errore valutazione OpenAI:", err);
+          this.setBadge("error", "OpenAI: errore");
           return {
-            score: Math.round(rawAvg),
-            x: approxX,
-            y: approxY,
-            averageScore,
-            hitsOutOf100: Math.round(averageScore * 10),
-            comment: `Media ${averageScore}/10 (x=${approxX}, y=${approxY}) · "${targetIt}": server AI momentaneamente saturo, assegnata valutazione di riserva.`
+            score: 0,
+            x: 0,
+            y: 0,
+            averageScore: 0,
+            hitsOutOf100: 0,
+            comment: `VALUTAZIONE AI NON RIUSCITA\n\n${this.formatOpenAIDiagnostic(err, { phase: err?.phase, attempt: err?.attempt })}`
           };
         }
       }
     }
 
-    // MAIN APPLICATION
+
+
+        // MAIN APPLICATION
     class DrowFamilyApp {
       constructor() {
         this.playerId = this.getOrCreatePlayerId();
@@ -1010,7 +1036,7 @@
         this.hasSubmittedCurrentRound = false;
         this.aiEvalBusyRound = null;
         this.indovinatePointsAwardedRound = null;
-        this.aiJudge = new GeminiFlashLiteSketchJudge();
+        this.aiJudge = new OpenAISketchJudge();
 
         this.initUI();
       }
@@ -1847,7 +1873,7 @@
         if (mode === "bascellIA") {
           spotlightStage.classList.remove("hidden");
           gallery.classList.add("hidden");
-          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione Gemini Media (x+y)/2";
+          document.getElementById("resultsSubtitleBadge").textContent = "Valutazione OpenAI Media (x+y)/2";
           document.getElementById("resultsMainTitle").textContent = "Verdetto Natalizio di bascellIA";
 
           const orderedSubs = (gs.playerOrder && gs.playerOrder.length > 0)
@@ -1883,7 +1909,7 @@
           const ev = aiEvals[currentSub.playerId];
 
           if (!ev) {
-            document.getElementById("aiSpotlightStatus").textContent = "Calcolo voti x e y in corso...";
+            document.getElementById("aiSpotlightStatus").textContent = "OpenAI: calcolo dei voti x e y in corso...";
             document.getElementById("aiSpotlightCard").innerHTML = `
               <div class="rounded-3xl border-2 border-red-200 bg-red-50/60 p-6 text-center space-y-4">
                 <div class="flex items-center justify-center gap-2 font-bold text-slate-800">
@@ -1892,7 +1918,7 @@
                 </div>
                 <img src="${currentSub.image}" alt="Disegno" class="w-full max-h-56 object-contain rounded-2xl bg-white p-2 border border-red-100 mx-auto" />
                 <div class="font-display font-bold text-red-800 text-base">
-                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>Gemini sta assegnando voto x (cieco) e voto y (con parola)...
+                  <i class="fa-solid fa-robot fa-bounce mr-2"></i>OpenAI sta assegnando voto x (cieco) e voto y (con parola)...
                 </div>
               </div>
             `;
