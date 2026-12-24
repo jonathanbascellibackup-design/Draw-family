@@ -343,7 +343,7 @@
 
             <div id="bascelliaInfoBox" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
               <div class="text-xs text-emerald-950">
-                <strong class="font-bold block">Valutazione severa a doppia media (x + y) / 2:</strong>
+                <strong class="font-bold block">Valutazione familiare a doppia media (x + y) / 2:</strong>
                 Prima indovina a cieco sulla lista JSON (voto x), poi valuta disegno + parola esatta (voto y) e fa la media (x+y)/2.
               </div>
               <span class="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-200 text-emerald-900 text-xs font-bold">
@@ -815,7 +815,7 @@
           messages: [
             {
               role: "system",
-              content: "Sei un giudice severo e realistico di un gioco di disegno. Rispondi esclusivamente con un oggetto JSON valido, senza markdown."
+              content: "Sei un giudice familiare, equilibrato e realistico di un gioco di disegno. Rispondi esclusivamente con un oggetto JSON valido, senza markdown."
             },
             { role: "user", content: userContent }
           ],
@@ -869,85 +869,113 @@
         };
       }
 
+      // Vero solo se il foglio è bianco (nessun pixel disegnato)
+      isBlankDrawing(dataUrl) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement("canvas");
+            c.width = img.width;
+            c.height = img.height;
+            const t = c.getContext("2d");
+            t.drawImage(img, 0, 0);
+            const d = t.getImageData(0, 0, c.width, c.height).data;
+            let ink = 0;
+            for (let i = 0; i < d.length; i += 4) {
+              if (Math.min(d[i], d[i + 1], d[i + 2]) < 235) ink++;
+            }
+            resolve(ink < 15);
+          };
+          img.onerror = () => resolve(false);
+          img.src = dataUrl;
+        });
+      }
+
+      scoreScale() {
+        return [
+          "Scala (disegni fatti a mano in poco tempo su uno schermo, da familiari: non pretendere il professionismo):",
+          "2 = scarabocchio senza alcuna somiglianza;",
+          "3-4 = pessimo, l'oggetto si intuisce a fatica;",
+          "5 = mediocre, qualche elemento giusto;",
+          "6-7 = abbastanza buono, oggetto riconoscibile anche se semplice o un po' storto;",
+          "8 = buono, chiaro, con i dettagli tipici;",
+          "9-10 = alta qualità, somiglianza evidente, curato, colorato o ricco di dettagli (10 non richiede la perfezione).",
+          "Usa tutta la scala. Linee tremolanti dovute al dito o al mouse contano poco."
+        ].join(" ");
+      }
+
       async getBlindFirstScoreX(imagePart, wordList, targetIt) {
-        const listNames = wordList.map(w => w.it).slice(0, 60);
+        const norm = s => String(s || "").toLowerCase().trim();
+        const target = norm(targetIt);
+        // La parola giusta è sempre nella lista, in posizione casuale
+        const others = wordList.map(w => w.it)
+          .filter(w => norm(w) !== target)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 59);
+        const listNames = [...others, targetIt].sort(() => Math.random() - 0.5);
+
         const prompt = [
-          `Che cosa rappresenta il disegno? Scegli SOLO dalla lista: ${JSON.stringify(listNames)}.`,
-          "Fai 10 tentativi indipendenti e ciechi, senza conoscere la parola bersaglio.",
-          "Assegna un voto x REALISTICO e SEVERO da 0 a 10 che tenga conto sia della riconoscibilità sia della qualità del disegno.",
-          "Un disegno minimalista, fatto di pochissime linee storte o asimmetriche (anche se riconoscibile), NON deve superare 5 o 6.",
-          "Descrivi in modo concreto e oggettivo sia ciò che si vede sia i DIFETTI: linee storte/tremolanti, asimmetrie, proporzioni errate, assenza di dettagli, colori piatti o semplicità eccessiva.",
-          'Restituisci JSON nel formato: {"tentativi":["..."],"voto_x":0,"descrizione_visiva":"..."}'
+          `Che cosa rappresenta il disegno? Scegli dalla lista: ${JSON.stringify(listNames)}.`,
+          "Dai le 3 ipotesi più probabili, dalla più alla meno probabile.",
+          "Poi assegna un voto x da 2 a 10 per riconoscibilità e qualità.",
+          this.scoreScale(),
+          "Descrivi brevemente ciò che si vede.",
+          'Restituisci JSON: {"tentativi":["..."],"voto_x":0,"descrizione_visiva":"..."}'
         ].join(" ");
 
         const parsed = await this.callGroqBridge([
           { type: "text", text: prompt },
           this.imageContent(imagePart)
-        ], 260);
+        ], 500);
 
-        const attempts = Array.isArray(parsed?.tentativi)
-          ? parsed.tentativi.map(x => String(x || "").trim()).filter(Boolean).slice(0, 10)
+        if (!Number.isFinite(Number(parsed?.voto_x))) throw new Error("Risposta AI senza voto_x");
+
+        const attempts = Array.isArray(parsed.tentativi)
+          ? parsed.tentativi.map(a => String(a || "").trim()).filter(Boolean).slice(0, 3)
           : [];
+        const rank = attempts.findIndex(a => norm(a) === target);
 
-        const normTarget = (targetIt || "").toLowerCase().trim();
-        let hits = 0;
-        for (const guess of attempts) {
-          const g = guess.toLowerCase().trim();
-          if (!g) continue;
-          if (g === normTarget || (normTarget.length > 3 && (g.includes(normTarget) || normTarget.includes(g)))) {
-            hits++;
-          }
-        }
-
-        const modelX = clampScore0To10(parsed?.voto_x);
-        const cappedByQuality = attempts.length > 0 ? Math.min(modelX, hits) : modelX;
+        let x = clampScore0To10(parsed.voto_x);
+        if (rank > 0) x -= 1;                     // indovinato al 2° o 3° tentativo
+        if (rank < 0) x = Math.min(x - 1, 6);     // non indovinato
 
         return {
-          x: cappedByQuality,
+          x: Math.max(2, x),
           topGuess: attempts[0] || "incerto",
-          visualDescription: String(parsed?.descrizione_visiva || "Descrizione visiva non disponibile.").slice(0, 700)
+          visualDescription: String(parsed.descrizione_visiva || "").slice(0, 700)
         };
       }
 
-      async getInformedSecondScoreY({ visualDescription, targetIt, x, topGuess }) {
+      async getInformedSecondScoreY({ imagePart, targetIt }) {
         const prompt = [
-          `La parola bersaglio è "${targetIt}".`,
-          `Descrizione visiva oggettiva (con difetti e livello di dettaglio) ottenuta prima di conoscere la parola: ${visualDescription}`,
-          `Prima valutazione cieca: ${x}/10; prima ipotesi: "${topGuess}".`,
-          `Valuta in modo RIGOROSO e SEVERO da 0 a 10 la QUALITÀ COMPLESSIVA del disegno rispetto a "${targetIt}", non solo la presenza degli elementi minimi.`,
-          "Usa esattamente questa scala:",
-          "0 = assente o completamente irriconoscibile;",
-          "1-2 = scarabocchio appena abbozzato;",
-          "3-4 = disegno molto elementare/grezzo, poche linee storte o asimmetriche, ma intuibile;",
-          "5-6 = riconoscibile e sufficiente, ma semplice, con proporzioni o linee imprecise e pochi dettagli;",
-          "7-8 = buon disegno, chiaro, ordinato, proporzionato e con dettagli curati;",
-          "9 = disegno molto bello, preciso, pulito e ricco di dettagli;",
-          "10 = capolavoro quasi professionale, prospettiva, ombre/sfumature e cura eccezionale.",
-          "REGOLA FONDAMENTALE: un disegno composto solo da forme base storte e prive di dettagli (anche se contiene tutti gli elementi minimi per riconoscerlo) merita tra 4 e 6, MAI 8, 9 o 10.",
-          "Scrivi un commento brevissimo in italiano (una sola frase) che motivi il voto in modo realistico.",
-          'Restituisci solo JSON nel formato: {"voto_y":0,"commento":"..."}'
+          `Il disegno doveva rappresentare "${targetIt}".`,
+          "Guarda l'immagine e dai un voto y da 2 a 10 in base a somiglianza con l'oggetto (conta di più) e qualità del disegno.",
+          this.scoreScale(),
+          "Aggiungi un commento in italiano di una sola frase, gentile e onesto.",
+          'Restituisci solo JSON: {"voto_y":0,"commento":"..."}'
         ].join(" ");
 
-        const parsed = await this.callGroqBridge(prompt, 160);
+        const parsed = await this.callGroqBridge([
+          { type: "text", text: prompt },
+          this.imageContent(imagePart)
+        ], 300);
+
+        if (!Number.isFinite(Number(parsed?.voto_y))) throw new Error("Risposta AI senza voto_y");
+
         return {
-          y: clampScore0To10(parsed?.voto_y),
-          comment: String(parsed?.commento || "").trim()
+          y: Math.max(2, clampScore0To10(parsed.voto_y)),
+          comment: String(parsed.commento || "").trim()
         };
       }
 
       async evaluateDrawing(dataUrl, targetWordObj, jsonWordList = FALLBACK_WORD_BANK) {
         const targetIt = targetWordObj?.it || "soggetto natalizio";
         const imagePart = this.parseBase64Image(dataUrl);
+        const empty = { score: 0, x: 0, y: 0, averageScore: 0, hitsOutOf100: 0 };
 
-        if (!imagePart || !dataUrl || dataUrl.length < 1200) {
-          return {
-            score: 0,
-            x: 0,
-            y: 0,
-            averageScore: 0,
-            hitsOutOf100: 0,
-            comment: `Media 0/10 (x=0, y=0) · Risposta esatta "${targetIt}": disegno assente o troppo scarno.`
-          };
+        // Foglio vuoto: 0, senza chiamare l'AI
+        if (!imagePart || await this.isBlankDrawing(dataUrl)) {
+          return { ...empty, comment: `0/10: il foglio per "${targetIt}" è vuoto.` };
         }
 
         this.setBadge("loading", "Groq: valutazione (x+y)/2...");
@@ -956,35 +984,24 @@
             ? jsonWordList
             : FALLBACK_WORD_BANK;
 
-          const { x, topGuess, visualDescription } = await this.getBlindFirstScoreX(imagePart, list, targetIt);
-          const informed = await this.getInformedSecondScoreY({ visualDescription, targetIt, x, topGuess });
-          const y = informed.y;
-
-          const rawAvg = (x + y) / 2;
-          const averageScore = Number(rawAvg.toFixed(1));
-          const pointsScore = Math.round(rawAvg);
-          const hitsOutOf100 = Math.round(averageScore * 10);
-
-          const comment = informed.comment || `Media ${averageScore}/10 (x=${x}, y=${y}) per "${targetIt}".`;
+          const { x } = await this.getBlindFirstScoreX(imagePart, list, targetIt);
+          const { y, comment } = await this.getInformedSecondScoreY({ imagePart, targetIt });
+          const averageScore = (x + y) / 2;
 
           this.setBadge("ready", "Groq Qwen 3.8 27B");
           return {
-            score: pointsScore,
+            score: Math.round(averageScore),
             x,
             y,
             averageScore,
-            hitsOutOf100,
-            comment
+            hitsOutOf100: Math.round(averageScore * 10),
+            comment: comment || `Media ${averageScore}/10 per "${targetIt}".`
           };
         } catch (err) {
           console.error("Errore valutazione Groq:", err);
           this.setBadge("error", "Groq: errore");
           return {
-            score: 0,
-            x: 0,
-            y: 0,
-            averageScore: 0,
-            hitsOutOf100: 0,
+            ...empty,
             comment: `VALUTAZIONE AI NON RIUSCITA\n\n${this.formatGroqDiagnostic(err, { phase: err?.phase, attempt: err?.attempt })}`
           };
         }
@@ -1007,7 +1024,6 @@
         this.strokesUnsubscribe = null;
         this.guessesUnsubscribe = null;
 
-        // Override locale: 7 clic sul badge modello -> 10/10 senza richieste fino al podio
         this.modelBadgeClicks = 0;
         this.modelBadgeClickTimer = null;
         this.overrideTenUntilPodium = false;
